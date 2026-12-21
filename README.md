@@ -2,6 +2,8 @@
 
 An agent skill and zero-dependency tooling kit for building complete, playable, QA-verified 2D and 3D browser games (zero-build single-file HTML starters and modular Vite + TypeScript projects).
 
+**Interactive Landing Page & Live Demos:** https://lakshmans27.github.io/browser-game-creator/
+
 ## Directory Layout
 
 ```text

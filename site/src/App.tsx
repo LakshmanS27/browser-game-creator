@@ -18,8 +18,6 @@ import { PipelineAndDocs } from "@/components/PipelineAndDocs"
 import { useTheme } from "@/components/theme-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { GITHUB_REPO_URL, INSTALL_TARGETS } from "@/data/skill-data"
 
@@ -43,10 +41,9 @@ export function App() {
 
   return (
     <div className="relative min-h-screen bg-background text-foreground">
-      <div className="pointer-events-none absolute inset-0 studio-grid opacity-35" />
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] studio-radial" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[560px] studio-radial" />
 
-      {/* Sticky Studio Header */}
+      {/* Studio Navigation Bar */}
       <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <a href="#" className="flex items-center gap-2.5 font-semibold tracking-tight">
@@ -54,23 +51,20 @@ export function App() {
               <Gamepad2Icon className="size-4 text-primary" />
             </span>
             <span className="text-sm sm:text-base">browser-game-creator</span>
-            <Badge variant="secondary" className="hidden sm:inline-flex">
-              A+ Skill
-            </Badge>
           </a>
 
-          <nav className="hidden items-center gap-5 text-sm text-muted-foreground md:flex">
+          <nav className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
             <a href="#lab" className="transition-colors hover:text-foreground">
-              Interactive Lab
+              Tooling Lab
             </a>
             <a href="#pipeline" className="transition-colors hover:text-foreground">
-              7-Phase Flow
+              Workflow
             </a>
             <a href="#references" className="transition-colors hover:text-foreground">
               References
             </a>
             <a href="#synthesis" className="transition-colors hover:text-foreground">
-              Synthesis
+              Ecosystem
             </a>
           </nav>
 
@@ -94,124 +88,99 @@ export function App() {
         </div>
       </header>
 
-      <main className="relative mx-auto flex max-w-6xl flex-col gap-20 px-4 py-12 sm:px-6 lg:py-16">
-        {/* Hero Split */}
-        <section className="grid items-start gap-8 lg:grid-cols-[0.95fr_1.15fr]">
-          <div className="flex flex-col gap-6">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="default">Agent Skill + CLI Kit</Badge>
-              <Badge variant="outline">2D Canvas • Phaser • PixiJS</Badge>
-              <Badge variant="outline">3D Three.js • Babylon.js</Badge>
-            </div>
+      <main className="relative mx-auto flex max-w-6xl flex-col gap-24 px-4 py-10 sm:px-6 lg:py-14">
+        {/* First Viewport: Editorial Thesis + Full-Width Live Playable Stage */}
+        <section className="flex flex-col gap-8">
+          <div className="grid items-end gap-6 lg:grid-cols-[1.35fr_0.8fr]">
+            <h1 className="text-4xl leading-[1.03] font-bold tracking-[-0.035em] sm:text-5xl lg:text-[3.5rem]">
+              Deterministic 60 fps browser games, verified live.
+            </h1>
 
-            <div className="flex flex-col gap-3">
-              <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-                Ship deterministic 60 fps browser games on the first run.
-              </h1>
-              <p className="text-base leading-relaxed text-muted-foreground sm:text-lg">
-                A progressive-disclosure Agent Skill with Python physics calculators, zero-build &amp; Vite+TS templates, procedural Web Audio SFX, a 9-rule static preflight auditor, and live <code>render_game_to_text()</code> playtesting.
+            <div className="flex flex-col gap-4">
+              <p className="max-w-[52ch] text-base leading-relaxed text-muted-foreground">
+                An Agent Skill and zero-dependency Python CLI kit for Canvas 2D, Phaser, PixiJS, Three.js, and Babylon.js—complete with procedural Web Audio and live{" "}
+                <code>render_game_to_text()</code> verification.
               </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <Button asChild size="lg">
-                <a href="#lab">
-                  <PlayIcon data-icon="inline-start" />
-                  Open Interactive Skill Lab
-                </a>
-              </Button>
-              <Button asChild size="lg" variant="outline">
-                <a href={`${GITHUB_REPO_URL}/tree/main/browser-game-creator`} target="_blank" rel="noreferrer">
-                  Browse Skill Folder
-                  <ExternalLinkIcon data-icon="inline-end" />
-                </a>
-              </Button>
-            </div>
-
-            {/* Quick Install Card */}
-            <Card>
-              <CardHeader className="pb-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <TerminalIcon className="size-4 text-primary" />
-                    <CardTitle className="text-sm">Quick Install</CardTitle>
-                  </div>
-                  <ToggleGroup
-                    type="single"
-                    value={installId}
-                    onValueChange={(v) => {
-                      if (v === "antigravity" || v === "agents" || v === "claude") setInstallId(v)
-                    }}
-                    variant="outline"
-                    size="sm"
-                  >
-                    {INSTALL_TARGETS.map((t) => (
-                      <ToggleGroupItem key={t.id} value={t.id}>
-                        {t.label}
-                      </ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
-                </div>
-                <CardDescription className="font-mono text-xs">{currentInstall.path}</CardDescription>
-              </CardHeader>
-              <CardContent className="flex items-center justify-between gap-2">
-                <code className="truncate rounded-md border bg-muted/50 px-3 py-2 font-mono text-xs text-foreground">
-                  {currentInstall.command}
-                </code>
-                <Button size="icon" variant="secondary" aria-label="Copy install command" onClick={copyInstall}>
-                  {copied ? <CheckIcon /> : <CopyIcon />}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Button asChild size="lg">
+                  <a href="#lab">
+                    <PlayIcon data-icon="inline-start" />
+                    Open Tooling Lab
+                  </a>
                 </Button>
-              </CardContent>
-            </Card>
-
-            {/* Key Metrics Strip */}
-            <div className="grid grid-cols-3 gap-3">
-              <div className="rounded-lg border bg-card p-3">
-                <div className="text-xl font-bold">152</div>
-                <div className="text-xs text-muted-foreground">Lean SKILL.md lines</div>
-              </div>
-              <div className="rounded-lg border bg-card p-3">
-                <div className="text-xl font-bold">9 Checks</div>
-                <div className="text-xs text-muted-foreground">Static preflight gate</div>
-              </div>
-              <div className="rounded-lg border bg-card p-3">
-                <div className="text-xl font-bold">0 Deps</div>
-                <div className="text-xs text-muted-foreground">Python stdlib scripts</div>
+                <Button asChild size="lg" variant="outline">
+                  <a href={`${GITHUB_REPO_URL}/tree/main/browser-game-creator`} target="_blank" rel="noreferrer">
+                    Skill Source
+                    <ExternalLinkIcon data-icon="inline-end" />
+                  </a>
+                </Button>
               </div>
             </div>
           </div>
 
           <HeroArcadeStage />
+
+          {/* Grounded Quick-Install Bar */}
+          <div className="flex flex-col justify-between gap-3 rounded-xl border bg-card p-3.5 sm:flex-row sm:items-center">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <TerminalIcon className="size-4 text-primary" />
+                <span className="text-sm font-medium">Install Skill</span>
+              </div>
+              <ToggleGroup
+                type="single"
+                value={installId}
+                onValueChange={(v) => {
+                  if (v === "antigravity" || v === "agents" || v === "claude") setInstallId(v)
+                }}
+                variant="outline"
+                size="sm"
+              >
+                {INSTALL_TARGETS.map((t) => (
+                  <ToggleGroupItem key={t.id} value={t.id}>
+                    {t.label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+              <Badge variant="outline" className="hidden font-mono text-xs xl:inline-flex">
+                {currentInstall.path}
+              </Badge>
+            </div>
+
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+              <code className="max-w-full truncate rounded-md border bg-muted/50 px-3 py-1.5 font-mono text-xs text-foreground">
+                {currentInstall.command}
+              </code>
+              <Button size="icon" variant="secondary" aria-label="Copy install command" onClick={copyInstall}>
+                {copied ? <CheckIcon /> : <CopyIcon />}
+              </Button>
+            </div>
+          </div>
         </section>
 
-        <Separator />
-
-        {/* Interactive Skill Workbench */}
-        <section id="lab" className="flex flex-col gap-6">
+        {/* Interactive Tooling Workbench */}
+        <section id="lab" className="flex flex-col gap-6 pt-4">
           <div className="flex flex-col gap-2">
-            <Badge variant="outline" className="w-fit">Interactive Tooling Workbench</Badge>
-            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              Test the Skill&apos;s Bundled Scripts Live
+            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              Test the bundled scripts interactively
             </h2>
-            <p className="max-w-2xl text-sm text-muted-foreground sm:text-base">
-              Experiment with jump kinematics, build scaffold commands, and inspect how the preflight auditor catches broken AI game patterns.
+            <p className="max-w-[65ch] text-base text-muted-foreground">
+              Simulate jump kinematics, assemble exact scaffold commands, and compare broken AI patterns against the 9-rule preflight auditor.
             </p>
           </div>
 
           <InteractiveSkillLab />
         </section>
 
-        <Separator />
-
         <PipelineAndDocs />
       </main>
 
-      <footer className="border-t bg-card/50">
+      <footer className="mt-20 border-t bg-card/50">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 py-8 text-xs text-muted-foreground sm:flex-row sm:items-center sm:px-6">
           <span>
-            Built with React, Vite, Three.js, and <code>shadcn/ui</code> — deployed via GitHub Pages.
+            browser-game-creator — 152-line SKILL.md, 6 progressive references, 3 Python stdlib scripts, 3 starter templates.
           </span>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-5">
             <a href={GITHUB_REPO_URL} target="_blank" rel="noreferrer" className="hover:text-foreground">
               Repository
             </a>

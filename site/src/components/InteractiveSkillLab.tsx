@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CheckIcon, CopyIcon, ShieldAlertIcon, ShieldCheckIcon, SparklesIcon, TerminalIcon } from "lucide-react"
+import { CheckIcon, CopyIcon, ShieldAlertIcon, ShieldCheckIcon, TerminalIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -32,7 +32,6 @@ import { AUDIT_RULES, ENGINE_OPTIONS } from "@/data/skill-data"
 const SLUG_RE = /^[a-z0-9][a-z0-9-]*$/
 
 export function InteractiveSkillLab() {
-  // Tab 1: Jump Math Lab state (mirrors scripts/calc_game_math.py exact equations)
   const [apex, setApex] = React.useState(128)
   const [timeToApex, setTimeToApex] = React.useState(0.32)
   const [fallMultiplier, setFallMultiplier] = React.useState(1.7)
@@ -55,7 +54,6 @@ export function InteractiveSkillLab() {
 
   const calcCommand = `python3 scripts/calc_game_math.py jump --apex ${apex} --time-to-apex ${timeToApex.toFixed(2)} --fall-multiplier ${fallMultiplier.toFixed(1)}`
 
-  // Live animated jump arc canvas
   React.useEffect(() => {
     const canvas = arcCanvasRef.current
     if (!canvas) return
@@ -68,7 +66,7 @@ export function InteractiveSkillLab() {
       rafId = requestAnimationFrame(render)
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       const w = Math.max(260, Math.floor(canvas.clientWidth))
-      const h = 180
+      const h = 196
       if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
         canvas.width = Math.round(w * dpr)
         canvas.height = Math.round(h * dpr)
@@ -77,20 +75,19 @@ export function InteractiveSkillLab() {
       ctx.fillStyle = "#0a0f1a"
       ctx.fillRect(0, 0, w, h)
 
-      const groundY = h - 28
+      const groundY = h - 30
       ctx.strokeStyle = "rgba(148, 163, 184, 0.25)"
       ctx.lineWidth = 1.5
       ctx.beginPath()
-      ctx.moveTo(16, groundY)
-      ctx.lineTo(w - 16, groundY)
+      ctx.moveTo(18, groundY)
+      ctx.lineTo(w - 18, groundY)
       ctx.stroke()
 
-      const maxScale = Math.min(118, apex * 0.55 + 16)
+      const maxScale = Math.min(126, apex * 0.56 + 18)
       const heightPx = (yUnits: number) => (yUnits / Math.max(1, apex)) * maxScale
 
-      // Draw trajectory curve
       ctx.strokeStyle = "#38bdf8"
-      ctx.lineWidth = 2
+      ctx.lineWidth = 2.2
       ctx.beginPath()
       const samples = 48
       for (let i = 0; i <= samples; i++) {
@@ -100,15 +97,14 @@ export function InteractiveSkillLab() {
           t <= timeToApex
             ? mathResult.jumpVelocity * t - 0.5 * mathResult.gravityUp * t * t
             : apex - 0.5 * mathResult.gravityDown * (t - timeToApex) * (t - timeToApex)
-        const px = 34 + u * (w - 68)
+        const px = 36 + u * (w - 72)
         const py = groundY - Math.max(0, heightPx(y))
         if (i === 0) ctx.moveTo(px, py)
         else ctx.lineTo(px, py)
       }
       ctx.stroke()
 
-      // Apex marker
-      const apexX = 34 + (timeToApex / mathResult.totalAirTime) * (w - 68)
+      const apexX = 36 + (timeToApex / mathResult.totalAirTime) * (w - 72)
       const apexY = groundY - maxScale
       ctx.setLineDash([4, 4])
       ctx.strokeStyle = "rgba(45, 212, 191, 0.45)"
@@ -118,7 +114,6 @@ export function InteractiveSkillLab() {
       ctx.stroke()
       ctx.setLineDash([])
 
-      // Animated jumper
       const cycle = ((now - start) / 1000) % (mathResult.totalAirTime + 0.35)
       const t = Math.min(cycle, mathResult.totalAirTime)
       const curY =
@@ -127,11 +122,11 @@ export function InteractiveSkillLab() {
           : t <= timeToApex
             ? mathResult.jumpVelocity * t - 0.5 * mathResult.gravityUp * t * t
             : apex - 0.5 * mathResult.gravityDown * (t - timeToApex) * (t - timeToApex)
-      const jx = 34 + (t / mathResult.totalAirTime) * (w - 68)
+      const jx = 36 + (t / mathResult.totalAirTime) * (w - 72)
       const jy = groundY - Math.max(0, heightPx(curY))
       ctx.fillStyle = "#2dd4bf"
       ctx.beginPath()
-      ctx.arc(jx, jy - 6, 6.5, 0, Math.PI * 2)
+      ctx.arc(jx, jy - 6.5, 6.5, 0, Math.PI * 2)
       ctx.fill()
     }
 
@@ -139,7 +134,6 @@ export function InteractiveSkillLab() {
     return () => cancelAnimationFrame(rafId)
   }, [apex, timeToApex, mathResult])
 
-  // Tab 2: Scaffolder CLI builder state
   const [dim, setDim] = React.useState<"2d" | "3d">("2d")
   const [engine, setEngine] = React.useState("canvas2d")
   const [mode, setMode] = React.useState<"zero-build" | "vite-ts">("zero-build")
@@ -154,7 +148,6 @@ export function InteractiveSkillLab() {
   const slugValid = SLUG_RE.test(slug)
   const scaffoldCmd = `python3 scripts/scaffold_game.py --dim ${dim} --engine ${engine} --mode ${mode} --name ${slug || "my-game"} --title "${title || "My Game"}" --out ./${slug || "my-game"}`
 
-  // Tab 3: Audit rule inspector state
   const [selectedRuleId, setSelectedRuleId] = React.useState(AUDIT_RULES[0].id)
   const [showFix, setShowFix] = React.useState(true)
   const selectedRule = React.useMemo(
@@ -169,11 +162,11 @@ export function InteractiveSkillLab() {
   }
 
   return (
-    <Tabs defaultValue="math" className="flex flex-col gap-4">
+    <Tabs defaultValue="math" className="flex flex-col gap-5">
       <TabsList className="grid w-full grid-cols-3">
-        <TabsTrigger value="math">1. Physics Math Lab</TabsTrigger>
-        <TabsTrigger value="scaffold">2. Scaffolder CLI</TabsTrigger>
-        <TabsTrigger value="audit">3. 9-Rule Static Auditor</TabsTrigger>
+        <TabsTrigger value="math">Physics Math Lab</TabsTrigger>
+        <TabsTrigger value="scaffold">Scaffolder CLI</TabsTrigger>
+        <TabsTrigger value="audit">9-Rule Static Auditor</TabsTrigger>
       </TabsList>
 
       <TabsContent value="math">
@@ -181,21 +174,24 @@ export function InteractiveSkillLab() {
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-col gap-1">
-                <CardTitle>Deterministic Jump Kinematics (`calc_game_math.py`)</CardTitle>
+                <CardTitle>Deterministic Jump Kinematics</CardTitle>
                 <CardDescription>
-                  No prose-math drift: tune feel parameters and compute exact velocities and asymmetric gravities.
+                  Tune feel parameters and compute exact initial velocities and asymmetric gravities via{" "}
+                  <code>calc_game_math.py</code>.
                 </CardDescription>
               </div>
-              <Badge variant="outline">Asymmetric Gravity</Badge>
+              <Badge variant="outline">Exact Math Script</Badge>
             </div>
           </CardHeader>
 
-          <CardContent className="grid gap-6 md:grid-cols-2">
+          <CardContent className="grid gap-6 md:grid-cols-[0.9fr_1.15fr]">
             <FieldGroup>
               <Field>
                 <div className="flex items-center justify-between">
                   <FieldLabel>Apex Height</FieldLabel>
-                  <Badge variant="secondary">{apex} px</Badge>
+                  <Badge variant="secondary" className="font-mono tabular-nums">
+                    {apex} px
+                  </Badge>
                 </div>
                 <Slider
                   value={[apex]}
@@ -210,7 +206,9 @@ export function InteractiveSkillLab() {
               <Field>
                 <div className="flex items-center justify-between">
                   <FieldLabel>Time to Apex</FieldLabel>
-                  <Badge variant="secondary">{timeToApex.toFixed(2)} s</Badge>
+                  <Badge variant="secondary" className="font-mono tabular-nums">
+                    {timeToApex.toFixed(2)} s
+                  </Badge>
                 </div>
                 <Slider
                   value={[Math.round(timeToApex * 100)]}
@@ -225,7 +223,9 @@ export function InteractiveSkillLab() {
               <Field>
                 <div className="flex items-center justify-between">
                   <FieldLabel>Fall Gravity Multiplier</FieldLabel>
-                  <Badge variant="secondary">{fallMultiplier.toFixed(1)}x</Badge>
+                  <Badge variant="secondary" className="font-mono tabular-nums">
+                    {fallMultiplier.toFixed(1)}x
+                  </Badge>
                 </div>
                 <Slider
                   value={[Math.round(fallMultiplier * 10)]}
@@ -240,25 +240,33 @@ export function InteractiveSkillLab() {
 
             <div className="flex flex-col gap-3">
               <div className="overflow-hidden rounded-lg border bg-background">
-                <canvas ref={arcCanvasRef} className="h-[180px] w-full" />
+                <canvas ref={arcCanvasRef} className="h-[196px] w-full" />
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
                 <div className="rounded-md border bg-muted/40 p-2.5">
                   <div className="text-muted-foreground">jump_velocity</div>
-                  <div className="font-mono text-sm font-semibold">{mathResult.jumpVelocity}</div>
+                  <div className="font-mono text-sm font-semibold tabular-nums">
+                    {mathResult.jumpVelocity}
+                  </div>
                 </div>
                 <div className="rounded-md border bg-muted/40 p-2.5">
                   <div className="text-muted-foreground">gravity_up</div>
-                  <div className="font-mono text-sm font-semibold">{mathResult.gravityUp}</div>
+                  <div className="font-mono text-sm font-semibold tabular-nums">
+                    {mathResult.gravityUp}
+                  </div>
                 </div>
                 <div className="rounded-md border bg-muted/40 p-2.5">
                   <div className="text-muted-foreground">gravity_down</div>
-                  <div className="font-mono text-sm font-semibold">{mathResult.gravityDown}</div>
+                  <div className="font-mono text-sm font-semibold tabular-nums">
+                    {mathResult.gravityDown}
+                  </div>
                 </div>
                 <div className="rounded-md border bg-muted/40 p-2.5">
                   <div className="text-muted-foreground">air_time</div>
-                  <div className="font-mono text-sm font-semibold">{mathResult.totalAirTime} s</div>
+                  <div className="font-mono text-sm font-semibold tabular-nums">
+                    {mathResult.totalAirTime} s
+                  </div>
                 </div>
               </div>
             </div>
@@ -279,7 +287,7 @@ export function InteractiveSkillLab() {
       <TabsContent value="scaffold">
         <Card>
           <CardHeader>
-            <CardTitle>Parameterized Project Scaffolder (`scaffold_game.py`)</CardTitle>
+            <CardTitle>Parameterized Project Scaffolder</CardTitle>
             <CardDescription>
               Pick dimension, engine, and delivery mode to generate a starter pre-wired with fixed-step timing and debug hooks.
             </CardDescription>
@@ -365,21 +373,24 @@ export function InteractiveSkillLab() {
               </div>
             </FieldGroup>
 
-            <div className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-xs font-medium">Generated Output Tree</span>
-                <Badge variant="secondary">{mode}</Badge>
+            <div className="flex flex-col justify-between gap-4 rounded-lg border bg-muted/40 p-4">
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-medium">Generated Output Tree</span>
+                  <Badge variant="secondary">{mode}</Badge>
+                </div>
+                <pre className="font-mono text-xs leading-relaxed text-muted-foreground">
+                  {mode === "zero-build"
+                    ? `${slug || "my-game"}/\n└── index.html   # Self-contained ${dim.toUpperCase()} (${engine})\n                 # Fixed 60Hz loop + Audio + Debug hooks`
+                    : `${slug || "my-game"}/\n├── package.json     # Pinned Vite 6 + TS 5.7\n├── tsconfig.json\n├── index.html\n└── src/\n    ├── sim/engine.ts    # Pure deterministic sim\n    ├── render/view.ts   # Read-only renderer\n    └── main.ts          # Input + Audio + Hooks`}
+                </pre>
               </div>
-              <pre className="font-mono text-xs leading-relaxed text-muted-foreground">
-                {mode === "zero-build"
-                  ? `${slug || "my-game"}/\n└── index.html   # Self-contained ${dim.toUpperCase()} (${engine})\n                 # Fixed 60Hz loop + Audio + Debug hooks`
-                  : `${slug || "my-game"}/\n├── package.json     # Pinned Vite 6 + TS 5.7\n├── tsconfig.json\n├── index.html\n└── src/\n    ├── sim/engine.ts    # Pure deterministic sim\n    ├── render/view.ts   # Read-only renderer\n    └── main.ts          # Input + Audio + Hooks`}
-              </pre>
+
               <Alert>
                 <TerminalIcon />
                 <AlertTitle>Ready to run locally</AlertTitle>
                 <AlertDescription>
-                  After scaffolding, run <code>audit_game.py --strict</code> and serve over HTTP to playtest.
+                  Run <code>audit_game.py --strict</code> and serve over HTTP to playtest.
                 </AlertDescription>
               </Alert>
             </div>
@@ -402,9 +413,9 @@ export function InteractiveSkillLab() {
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-col gap-1">
-                <CardTitle>9-Point Static Preflight Linter (`audit_game.py --strict`)</CardTitle>
+                <CardTitle>9-Rule Static Preflight Linter</CardTitle>
                 <CardDescription>
-                  Catches classic LLM browser-game bugs before opening the browser. Select any rule to inspect broken vs skill-enforced code.
+                  Inspect how <code>audit_game.py --strict</code> catches common browser-game bugs before launch.
                 </CardDescription>
               </div>
               <ToggleGroup
@@ -422,8 +433,8 @@ export function InteractiveSkillLab() {
             </div>
           </CardHeader>
 
-          <CardContent className="grid gap-4 md:grid-cols-[1fr_1.35fr]">
-            <div className="flex flex-col gap-1.5">
+          <CardContent className="grid gap-4 md:grid-cols-[0.95fr_1.45fr]">
+            <div className="flex flex-col gap-1">
               {AUDIT_RULES.map((rule) => (
                 <Button
                   key={rule.id}
@@ -440,7 +451,7 @@ export function InteractiveSkillLab() {
               ))}
             </div>
 
-            <div className="flex flex-col justify-between gap-3 rounded-lg border bg-muted/40 p-4">
+            <div className="flex flex-col justify-between gap-4 rounded-lg border bg-muted/40 p-4">
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-semibold">{selectedRule.title}</span>
@@ -453,7 +464,7 @@ export function InteractiveSkillLab() {
                     ) : (
                       <>
                         <ShieldAlertIcon data-icon="inline-start" />
-                        Flagged by audit_game.py
+                        Flagged
                       </>
                     )}
                   </Badge>
@@ -461,16 +472,13 @@ export function InteractiveSkillLab() {
                 <p className="text-xs leading-relaxed text-muted-foreground">{selectedRule.summary}</p>
               </div>
 
-              <pre className="overflow-x-auto rounded-md border bg-background p-3 font-mono text-xs leading-relaxed text-foreground">
+              <pre className="overflow-x-auto rounded-md border bg-background p-3.5 font-mono text-xs leading-relaxed text-foreground">
                 {showFix ? selectedRule.fixedSnippet : selectedRule.brokenSnippet}
               </pre>
 
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <SparklesIcon className="size-3.5 shrink-0" />
-                <span>
-                  Every bundled template in <code>assets/templates/</code> passes all 9 checks with 0 errors and 0 warnings.
-                </span>
-              </div>
+              <p className="text-xs text-muted-foreground">
+                All bundled templates in <code>assets/templates/</code> pass all 9 checks with 0 errors and 0 warnings.
+              </p>
             </div>
           </CardContent>
 

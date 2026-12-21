@@ -17,7 +17,6 @@ import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
@@ -76,7 +75,9 @@ class MiniSynth {
   unlock() {
     if (typeof window === "undefined") return
     if (!this.ctx) {
-      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+      const Ctx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
       if (Ctx) this.ctx = new Ctx()
     }
     if (this.ctx && this.ctx.state === "suspended") {
@@ -145,7 +146,6 @@ export function HeroArcadeStage() {
     if (soundEnabled) synthRef.current.unlock()
   }, [soundEnabled])
 
-  // Keyboard listener scoped cleanly without hijacking page outside viewport focus
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
@@ -179,8 +179,8 @@ export function HeroArcadeStage() {
     const ctx = canvas.getContext("2d")
     if (!ctx) return
 
-    const W = 560
-    const H = 340
+    const W = 720
+    const H = 405
     const rng = mulberry32(1337)
 
     const state = {
@@ -190,17 +190,17 @@ export function HeroArcadeStage() {
       hp: 3,
       shake: 0,
       dashCooldown: 0,
-      player: { x: W * 0.5, y: H * 0.55, vx: 0, vy: 0, r: 12 },
-      orb: { id: 1, x: 140 + rng() * (W - 280), y: 80 + rng() * (H - 160), r: 9 },
-      sentinels: Array.from({ length: 4 }, (_, idx) => ({
+      player: { x: W * 0.5, y: H * 0.55, vx: 0, vy: 0, r: 13 },
+      orb: { id: 1, x: 180 + rng() * (W - 360), y: 90 + rng() * (H - 180), r: 10 },
+      sentinels: Array.from({ length: 5 }, (_, idx) => ({
         id: idx + 2,
-        x: 70 + idx * 130,
-        y: 65 + (idx % 2) * 190,
-        vx: (idx % 2 === 0 ? 1 : -1) * (95 + idx * 18),
-        vy: (idx < 2 ? 1 : -1) * (80 + idx * 14),
+        x: 90 + idx * 135,
+        y: 80 + (idx % 2) * 230,
+        vx: (idx % 2 === 0 ? 1 : -1) * (105 + idx * 18),
+        vy: (idx < 2 ? 1 : -1) * (90 + idx * 14),
         r: 11,
       })),
-      particles: Array.from({ length: 48 }, () => ({
+      particles: Array.from({ length: 64 }, () => ({
         active: false,
         x: 0,
         y: 0,
@@ -216,7 +216,7 @@ export function HeroArcadeStage() {
         const p = state.particles[i]
         if (!p.active) {
           const ang = (Math.PI * 2 * spawned) / count + rng() * 0.4
-          const spd = 70 + rng() * 140
+          const spd = 80 + rng() * 150
           p.active = true
           p.x = x
           p.y = y
@@ -263,8 +263,12 @@ export function HeroArcadeStage() {
       state.dashCooldown = Math.max(0, state.dashCooldown - dt)
 
       const keys = keysRef.current
-      let ix = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0)
-      let iy = (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0)
+      let ix =
+        (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) -
+        (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0)
+      let iy =
+        (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) -
+        (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0)
 
       if (ix === 0 && iy === 0 && pointerTargetRef.current.active) {
         const tx = pointerTargetRef.current.nx * W
@@ -288,16 +292,15 @@ export function HeroArcadeStage() {
       if (keys.has("Space") && state.dashCooldown <= 0 && len > 0.1) {
         boost = 2.6
         state.dashCooldown = 0.75
-        emitBurst(state.player.x, state.player.y, 10)
+        emitBurst(state.player.x, state.player.y, 12)
         synthRef.current.playTone(220, 620, 0.12, "triangle")
       }
 
-      state.player.vx = state.player.vx * 0.82 + ix * 240 * boost * 0.18
-      state.player.vy = state.player.vy * 0.82 + iy * 240 * boost * 0.18
-      state.player.x = Math.max(20, Math.min(W - 20, state.player.x + state.player.vx * dt * 2.4))
-      state.player.y = Math.max(20, Math.min(H - 20, state.player.y + state.player.vy * dt * 2.4))
+      state.player.vx = state.player.vx * 0.82 + ix * 255 * boost * 0.18
+      state.player.vy = state.player.vy * 0.82 + iy * 255 * boost * 0.18
+      state.player.x = Math.max(22, Math.min(W - 22, state.player.x + state.player.vx * dt * 2.4))
+      state.player.y = Math.max(22, Math.min(H - 22, state.player.y + state.player.vy * dt * 2.4))
 
-      // Sentinels bounce
       for (const s of state.sentinels) {
         s.x += s.vx * dt
         s.y += s.vy * dt
@@ -306,7 +309,7 @@ export function HeroArcadeStage() {
         const d = Math.hypot(state.player.x - s.x, state.player.y - s.y)
         if (d < state.player.r + s.r) {
           state.shake = 0.7
-          emitBurst(state.player.x, state.player.y, 12)
+          emitBurst(state.player.x, state.player.y, 14)
           state.player.x = W * 0.5
           state.player.y = H * 0.5
           state.hp = Math.max(1, state.hp - 1)
@@ -315,13 +318,12 @@ export function HeroArcadeStage() {
         }
       }
 
-      // Collect orb
       if (Math.hypot(state.player.x - state.orb.x, state.player.y - state.orb.y) < state.player.r + state.orb.r + 6) {
         state.score += 50
         state.shake = 0.3
-        emitBurst(state.orb.x, state.orb.y, 14)
-        state.orb.x = 50 + rng() * (W - 100)
-        state.orb.y = 50 + rng() * (H - 100)
+        emitBurst(state.orb.x, state.orb.y, 16)
+        state.orb.x = 60 + rng() * (W - 120)
+        state.orb.y = 60 + rng() * (H - 120)
         synthRef.current.playTone(520, 980, 0.12, "sine")
       }
 
@@ -337,8 +339,8 @@ export function HeroArcadeStage() {
     const render2D = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       const rect = canvas.getBoundingClientRect()
-      const cw = Math.max(300, Math.floor(rect.width))
-      const ch = Math.max(200, Math.floor(rect.height))
+      const cw = Math.max(320, Math.floor(rect.width))
+      const ch = Math.max(220, Math.floor(rect.height))
       if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
         canvas.width = Math.round(cw * dpr)
         canvas.height = Math.round(ch * dpr)
@@ -354,23 +356,21 @@ export function HeroArcadeStage() {
       ctx.save()
       ctx.translate(ox, oy)
 
-      // Subtle arena grid
       ctx.strokeStyle = "rgba(148, 163, 184, 0.08)"
       ctx.lineWidth = 1
-      for (let x = 0; x <= W; x += 40) {
+      for (let x = 0; x <= W; x += 45) {
         ctx.beginPath()
         ctx.moveTo(x, 0)
         ctx.lineTo(x, H)
         ctx.stroke()
       }
-      for (let y = 0; y <= H; y += 40) {
+      for (let y = 0; y <= H; y += 45) {
         ctx.beginPath()
         ctx.moveTo(0, y)
         ctx.lineTo(W, y)
         ctx.stroke()
       }
 
-      // Orb
       const pulse = 1 + Math.sin(state.simTime * 6) * 0.16
       ctx.fillStyle = "#2dd4bf"
       ctx.beginPath()
@@ -380,7 +380,6 @@ export function HeroArcadeStage() {
       ctx.lineWidth = 4
       ctx.stroke()
 
-      // Sentinels
       for (const s of state.sentinels) {
         ctx.fillStyle = "#f43f5e"
         ctx.beginPath()
@@ -388,7 +387,6 @@ export function HeroArcadeStage() {
         ctx.fill()
       }
 
-      // Particles
       for (const p of state.particles) {
         if (!p.active) continue
         ctx.globalAlpha = Math.max(0, p.life / 0.45)
@@ -397,7 +395,6 @@ export function HeroArcadeStage() {
       }
       ctx.globalAlpha = 1
 
-      // Player craft
       ctx.fillStyle = "#38bdf8"
       ctx.beginPath()
       ctx.arc(state.player.x, state.player.y, state.player.r, 0, Math.PI * 2)
@@ -460,7 +457,7 @@ export function HeroArcadeStage() {
     return () => cancelAnimationFrame(rafId)
   }, [stageMode])
 
-  // 3D Three.js Simulation + Render Loop (with strict .dispose() cleanup!)
+  // 3D Three.js Simulation + Render Loop
   React.useEffect(() => {
     if (stageMode !== "3d") return
     const canvas = canvas3dRef.current
@@ -474,37 +471,37 @@ export function HeroArcadeStage() {
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.15
+    renderer.toneMappingExposure = 1.18
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
 
     const scene = new THREE.Scene()
     scene.background = new THREE.Color("#080c15")
-    scene.fog = new THREE.FogExp2("#080c15", 0.042)
+    scene.fog = new THREE.FogExp2("#080c15", 0.036)
 
-    const camera = new THREE.PerspectiveCamera(50, 16 / 10, 0.1, 80)
-    camera.position.set(0, 7.8, 10.5)
+    const camera = new THREE.PerspectiveCamera(48, 16 / 9, 0.1, 80)
+    camera.position.set(0, 7.6, 10.8)
     camera.lookAt(0, 0.4, 0)
 
-    const hemi = new THREE.HemisphereLight("#7dd3fc", "#1e1b4b", 0.75)
+    const hemi = new THREE.HemisphereLight("#7dd3fc", "#1e1b4b", 0.8)
     scene.add(hemi)
 
-    const dirLight = new THREE.DirectionalLight("#f8fafc", 1.8)
+    const dirLight = new THREE.DirectionalLight("#f8fafc", 1.85)
     dirLight.position.set(6, 11, 7)
     dirLight.castShadow = true
     dirLight.shadow.mapSize.set(1024, 1024)
     dirLight.shadow.camera.near = 1
     dirLight.shadow.camera.far = 30
-    dirLight.shadow.camera.left = -8
-    dirLight.shadow.camera.right = 8
-    dirLight.shadow.camera.top = 8
-    dirLight.shadow.camera.bottom = -8
+    dirLight.shadow.camera.left = -9
+    dirLight.shadow.camera.right = 9
+    dirLight.shadow.camera.top = 9
+    dirLight.shadow.camera.bottom = -9
     scene.add(dirLight)
 
-    const grid = new THREE.GridHelper(16, 16, 0x38bdf8, 0x1e293b)
+    const grid = new THREE.GridHelper(18, 18, 0x38bdf8, 0x1e293b)
     scene.add(grid)
 
-    const floorGeo = new THREE.PlaneGeometry(16, 16)
+    const floorGeo = new THREE.PlaneGeometry(18, 18)
     const floorMat = new THREE.MeshStandardMaterial({ color: 0x0b1220, roughness: 0.85, metalness: 0.15 })
     const floor = new THREE.Mesh(floorGeo, floorMat)
     floor.rotation.x = -Math.PI / 2
@@ -512,8 +509,7 @@ export function HeroArcadeStage() {
     floor.receiveShadow = true
     scene.add(floor)
 
-    // Player hover-craft
-    const playerGeo = new THREE.OctahedronGeometry(0.55, 0)
+    const playerGeo = new THREE.OctahedronGeometry(0.58, 0)
     const playerMat = new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
       emissive: 0x0284c7,
@@ -525,14 +521,13 @@ export function HeroArcadeStage() {
     playerMesh.castShadow = true
     scene.add(playerMesh)
 
-    const ringGeo = new THREE.TorusGeometry(0.85, 0.045, 10, 36)
+    const ringGeo = new THREE.TorusGeometry(0.88, 0.045, 10, 36)
     const ringMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc })
     const ringMesh = new THREE.Mesh(ringGeo, ringMat)
     ringMesh.rotation.x = Math.PI / 2
     playerMesh.add(ringMesh)
 
-    // Collectible energy beacon
-    const orbGeo = new THREE.IcosahedronGeometry(0.42, 0)
+    const orbGeo = new THREE.IcosahedronGeometry(0.45, 0)
     const orbMat = new THREE.MeshStandardMaterial({
       color: 0x2dd4bf,
       emissive: 0x14b8a6,
@@ -543,8 +538,7 @@ export function HeroArcadeStage() {
     orbMesh.castShadow = true
     scene.add(orbMesh)
 
-    // Orbiting sentinels
-    const sentGeo = new THREE.BoxGeometry(0.7, 0.7, 0.7)
+    const sentGeo = new THREE.BoxGeometry(0.72, 0.72, 0.72)
     const sentMat = new THREE.MeshStandardMaterial({
       color: 0xf43f5e,
       emissive: 0xbe123c,
@@ -556,7 +550,7 @@ export function HeroArcadeStage() {
       const m = new THREE.Mesh(sentGeo, sentMat)
       m.castShadow = true
       scene.add(m)
-      return { id: i + 2, angle: (i * Math.PI * 2) / 3, radius: 3.1 + i * 1.15, speed: 1.1 + i * 0.25, mesh: m }
+      return { id: i + 2, angle: (i * Math.PI * 2) / 3, radius: 3.1 + i * 1.25, speed: 1.1 + i * 0.25, mesh: m }
     })
 
     const rng = mulberry32(1337)
@@ -608,12 +602,16 @@ export function HeroArcadeStage() {
       sim.simTime += dt
 
       const keys = keysRef.current
-      let ix = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0)
-      let iz = (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0)
+      let ix =
+        (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) -
+        (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0)
+      let iz =
+        (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) -
+        (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0)
 
       if (ix === 0 && iz === 0 && pointerTargetRef.current.active) {
-        const tx = (pointerTargetRef.current.nx - 0.5) * 12
-        const tz = (pointerTargetRef.current.ny - 0.5) * 12
+        const tx = (pointerTargetRef.current.nx - 0.5) * 13
+        const tz = (pointerTargetRef.current.ny - 0.5) * 13
         const dx = tx - sim.px
         const dz = tz - sim.pz
         const d = Math.hypot(dx, dz)
@@ -631,8 +629,8 @@ export function HeroArcadeStage() {
 
       sim.vx = sim.vx * 0.85 + ix * 5.8 * 0.15
       sim.vz = sim.vz * 0.85 + iz * 5.8 * 0.15
-      sim.px = Math.max(-6.5, Math.min(6.5, sim.px + sim.vx * dt * 2.2))
-      sim.pz = Math.max(-6.5, Math.min(6.5, sim.pz + sim.vz * dt * 2.2))
+      sim.px = Math.max(-7, Math.min(7, sim.px + sim.vx * dt * 2.2))
+      sim.pz = Math.max(-7, Math.min(7, sim.pz + sim.vz * dt * 2.2))
 
       for (const s of sentinels) {
         s.angle += s.speed * dt
@@ -651,16 +649,19 @@ export function HeroArcadeStage() {
 
       if (Math.hypot(sim.px - sim.ox, sim.pz - sim.oz) < 1.05) {
         sim.score += 100
-        sim.ox = (rng() - 0.5) * 11
-        sim.oz = (rng() - 0.5) * 11
+        sim.ox = (rng() - 0.5) * 12
+        sim.oz = (rng() - 0.5) * 12
         synthRef.current.playTone(540, 1020, 0.12, "sine")
       }
     }
 
     const render3D = () => {
-      const w = Math.max(280, Math.floor(canvas.clientWidth))
-      const h = Math.max(200, Math.floor(canvas.clientHeight))
-      if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) {
+      const w = Math.max(300, Math.floor(canvas.clientWidth))
+      const h = Math.max(220, Math.floor(canvas.clientHeight))
+      if (
+        canvas.width !== Math.round(w * renderer.getPixelRatio()) ||
+        canvas.height !== Math.round(h * renderer.getPixelRatio())
+      ) {
         camera.aspect = w / h
         camera.updateProjectionMatrix()
         renderer.setSize(w, h, false)
@@ -757,45 +758,46 @@ export function HeroArcadeStage() {
 
   return (
     <>
-      <Card className="overflow-hidden border-border/80 shadow-xl">
-        <CardHeader className="flex flex-col gap-3 border-b sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-2">
-              <Badge variant="secondary">Live Interactive Output</Badge>
-              <Badge variant="outline">{stageMode === "3d" ? "Three.js r170" : "Canvas 2D"}</Badge>
-            </div>
-            <CardTitle className="text-base">Playable Engine + Live QA Telemetry</CardTitle>
-            <CardDescription>
-              Click viewport and steer with WASD / Arrows (or drag). Inspect live{" "}
-              <code className="text-foreground">render_game_to_text()</code> state.
-            </CardDescription>
+      <Card className="overflow-hidden border-border/80 shadow-2xl">
+        <CardHeader className="flex flex-col gap-3 border-b py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <CardTitle className="text-base">{telemetry.title}</CardTitle>
+            <Badge variant="outline" className="font-mono tabular-nums">
+              {stageMode === "3d" ? "three@0.170.0" : "canvas2d"}
+            </Badge>
+            <span className="text-xs text-muted-foreground">
+              Click viewport and steer with WASD / Arrows or drag
+            </span>
           </div>
 
-          <ToggleGroup
-            type="single"
-            value={stageMode}
-            onValueChange={(v) => {
-              if (v === "2d" || v === "3d") setStageMode(v)
-            }}
-            variant="outline"
-            size="sm"
-          >
-            <ToggleGroupItem value="3d" aria-label="Switch to 3D Three.js stage">
-              <BoxIcon data-icon="inline-start" />
-              3D Three.js
-            </ToggleGroupItem>
-            <ToggleGroupItem value="2d" aria-label="Switch to 2D Canvas stage">
-              <Gamepad2Icon data-icon="inline-start" />
-              2D Canvas
-            </ToggleGroupItem>
-          </ToggleGroup>
+          <div className="flex items-center gap-2">
+            <ToggleGroup
+              type="single"
+              value={stageMode}
+              onValueChange={(v) => {
+                if (v === "2d" || v === "3d") setStageMode(v)
+              }}
+              variant="outline"
+              size="sm"
+            >
+              <ToggleGroupItem value="3d" aria-label="Switch to 3D Three.js stage">
+                <BoxIcon data-icon="inline-start" />
+                3D WebGL
+              </ToggleGroupItem>
+              <ToggleGroupItem value="2d" aria-label="Switch to 2D Canvas stage">
+                <Gamepad2Icon data-icon="inline-start" />
+                2D Canvas
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </div>
         </CardHeader>
 
-        <CardContent className="grid gap-4 p-4 lg:grid-cols-[1.35fr_1fr]">
+        <CardContent className="grid gap-0 p-0 lg:grid-cols-[1.65fr_1fr]">
+          {/* Playable Viewport */}
           <div
             data-game-viewport
             tabIndex={0}
-            className="relative flex aspect-[16/10] w-full items-center justify-center overflow-hidden rounded-lg border bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="relative flex min-h-[340px] w-full items-center justify-center overflow-hidden bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-[420px]"
             onClick={(e) => {
               e.currentTarget.focus()
               synthRef.current.unlock()
@@ -823,30 +825,37 @@ export function HeroArcadeStage() {
               />
             )}
 
-            <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-2">
-              <Badge variant="secondary">Score: {telemetry.score}</Badge>
-              <Badge variant="outline">Tick: {telemetry.tick}</Badge>
+            <div className="pointer-events-none absolute top-3 left-3 flex items-center gap-2">
+              <Badge variant="secondary" className="font-mono tabular-nums">
+                Score {telemetry.score}
+              </Badge>
+              <Badge variant="outline" className="font-mono tabular-nums">
+                Tick {telemetry.tick}
+              </Badge>
             </div>
-            <div className="pointer-events-none absolute bottom-2.5 left-2.5">
+            <div className="pointer-events-none absolute bottom-3 left-3">
               <Badge variant="outline">
-                {stageMode === "2d" ? "WASD / Drag • Space Dash" : "WASD / Drag • Click Viewport"}
+                {stageMode === "2d" ? "WASD / Drag • Space Dash" : "WASD / Drag • R Reset"}
               </Badge>
             </div>
           </div>
 
-          <div className="flex flex-col justify-between gap-3 rounded-lg border bg-muted/40 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-xs font-medium text-foreground">
-                window.render_game_to_text()
-              </span>
-              <Badge variant={simMode === "playing" ? "default" : "secondary"}>{simMode}</Badge>
-            </div>
+          {/* Docked Live Observability Rail */}
+          <div className="flex flex-col justify-between gap-4 border-t bg-muted/30 p-4 lg:border-t-0 lg:border-l">
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <code className="font-mono text-xs font-medium text-foreground">
+                  window.render_game_to_text()
+                </code>
+                <Badge variant={simMode === "playing" ? "default" : "secondary"}>{simMode}</Badge>
+              </div>
 
-            <ScrollArea className="h-44 rounded-md border bg-background p-2.5">
-              <pre className="font-mono text-xs leading-relaxed text-muted-foreground">
-                {JSON.stringify(telemetry, null, 2)}
-              </pre>
-            </ScrollArea>
+              <ScrollArea className="h-64 rounded-md border bg-background p-3 lg:h-72">
+                <pre className="font-mono text-xs leading-relaxed text-muted-foreground tabular-nums">
+                  {JSON.stringify(telemetry, null, 2)}
+                </pre>
+              </ScrollArea>
+            </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <Tooltip>
@@ -871,11 +880,7 @@ export function HeroArcadeStage() {
 
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => stepManualRef.current(10)}
-                  >
+                  <Button size="sm" variant="secondary" onClick={() => stepManualRef.current(10)}>
                     <StepForwardIcon data-icon="inline-start" />
                     advanceTime(167ms)
                   </Button>
@@ -894,7 +899,7 @@ export function HeroArcadeStage() {
         <Separator />
 
         <CardFooter className="flex flex-wrap items-center justify-between gap-3 py-3">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <Switch
               id="stage-audio-switch"
               checked={soundEnabled}
@@ -905,13 +910,13 @@ export function HeroArcadeStage() {
               className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground"
             >
               {soundEnabled ? <Volume2Icon className="size-3.5" /> : <VolumeXIcon className="size-3.5" />}
-              Web Audio SFX {soundEnabled ? "On" : "Muted"}
+              Web Audio SFX {soundEnabled ? "Active" : "Muted"}
             </label>
           </div>
 
           <Button size="sm" variant="outline" onClick={() => setStandaloneOpen(stageMode)}>
             <Maximize2Icon data-icon="inline-start" />
-            Launch Full Standalone Template
+            Open Full Standalone Template
           </Button>
         </CardFooter>
       </Card>
@@ -920,11 +925,12 @@ export function HeroArcadeStage() {
         <DialogContent className="max-w-5xl">
           <DialogHeader>
             <DialogTitle>
-              {standaloneOpen === "3d" ? "Star Beacon 3D — Zero-Build Three.js Template" : "Orbital Pulse 2D — Zero-Build Canvas Template"}
+              {standaloneOpen === "3d"
+                ? "Star Beacon 3D — Zero-Build Three.js Template"
+                : "Orbital Pulse 2D — Zero-Build Canvas Template"}
             </DialogTitle>
             <DialogDescription>
-              Unmodified output scaffolded directly by{" "}
-              <code>scripts/scaffold_game.py</code> with zero build tools.
+              Unmodified starter scaffolded directly by <code>scripts/scaffold_game.py</code>.
             </DialogDescription>
           </DialogHeader>
           {standaloneOpen && (

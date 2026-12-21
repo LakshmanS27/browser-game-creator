@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>{{GAME_TITLE}}</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: rgba(11, 18, 34, 0.85);
+      --border: rgba(56, 189, 248, 0.3);
+      --accent: #38bdf8;
+      --gold: #fbbf24;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding:
+        max(12px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(14px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+      z-index: 2;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .stat-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 11px;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill-label {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .pill-value { font-weight: 700; }
+
+    .controls-cluster {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .touch-deck {
+      display: none;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 6px;
+    }
+
+    .touch-deck.visible { display: flex; }
+
+    .stick-pad {
+      pointer-events: auto;
+      position: relative;
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1.5px solid rgba(56, 189, 248, 0.35);
+      touch-action: none;
+    }
+
+    .stick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 44px;
+      height: 44px;
+      margin: -22px 0 0 -22px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.38);
+      border: 2px solid var(--accent);
+      pointer-events: none;
+    }
+
+    .dash-btn {
+      pointer-events: auto;
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      border: 2px solid var(--gold);
+      background: rgba(251, 191, 36, 0.16);
+      color: var(--gold);
+      font-weight: 800;
+      font-size: 13px;
+      text-transform: uppercase;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(7, 11, 20, 0.56);
+      backdrop-filter: blur(4px);
+      z-index: 4;
+    }
+
+    .overlay.hidden { display: none; }
+
+    .modal-card {
+      width: min(390px, 100%);
+      background: rgba(11, 18, 34, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 22px;
+      text-align: center;
+    }
+
+    .modal-card h1 { margin: 0 0 8px; font-size: 26px; }
+    .modal-card p { margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+
+    .primary-btn {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 18px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #06101e;
+      background: linear-gradient(135deg, #38bdf8, #22d3ee);
+    }
+
+    .key-hints { margin-top: 12px; font-size: 12px; color: var(--muted); }
+
+    @media (hover: none) and (pointer: coarse), (max-width: 768px) {
+      .touch-deck { display: flex; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="{{GAME_TITLE}} playfield"></canvas>
+
+  <div class="hud">
+    <div class="hud-top">
+      <div class="stat-cluster">
+        <div class="pill"><span class="pill-label">Score</span><span id="hud-score" class="pill-value">0</span></div>
+        <div class="pill"><span class="pill-label">Best</span><span id="hud-best" class="pill-value">0</span></div>
+        <div class="pill"><span class="pill-label">Combo</span><span id="hud-combo" class="pill-value">x1</span></div>
+        <div class="pill"><span class="pill-label">HP</span><span id="hud-hp" class="pill-value">3</span></div>
+      </div>
+      <div class="controls-cluster">
+        <button id="btn-touch-toggle" class="icon-btn" type="button">Pad</button>
+        <button id="btn-mute" class="icon-btn" type="button" aria-pressed="false">SFX On</button>
+        <button id="btn-pause" class="icon-btn" type="button">Pause</button>
+      </div>
+    </div>
+
+    <div id="touch-deck" class="touch-deck">
+      <div id="touch-stick" class="stick-pad"><div id="stick-knob" class="stick-knob"></div></div>
+      <button id="touch-dash" class="dash-btn" type="button">Dash</button>
+    </div>
+  </div>
+
+  <div id="overlay" class="overlay">
+    <div class="modal-card">
+      <h1 id="overlay-title">{{GAME_TITLE}}</h1>
+      <p id="overlay-desc">Modular TypeScript simulation. Collect cores, dash cleanly, and avoid crimson drones.</p>
+      <button id="btn-primary" class="primary-btn" type="button">Start Run</button>
+      <div class="key-hints">WASD / Arrows Move &middot; Space Dash &middot; P Pause &middot; M Mute</div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

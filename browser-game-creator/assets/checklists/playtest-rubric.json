@@ -1,0 +1,159 @@
+{
+  "schema_version": "1.0.0",
+  "title": "Browser Game QA Playtest Rubric",
+  "categories": [
+    {
+      "id": "boot",
+      "name": "Boot & Initial Render",
+      "checks": [
+        {
+          "id": "boot-canvas-ready",
+          "description": "Game canvas mounts inside 100dvh viewport with zero scrollbars and renders initial title scene.",
+          "verification": "Verify document.documentElement.scrollHeight <= window.innerHeight and canvas dimensions > 0."
+        },
+        {
+          "id": "boot-observability-hooks",
+          "description": "Both window.render_game_to_text() and window.advanceTime(ms) are defined; snapshot includes title, mode, seed, tick, simTime, score, bestScore, coords, bounds, player, and entities.",
+          "verification": "Parse JSON.parse(window.render_game_to_text()) and confirm mode === 'title', tick === 0, simTime === 0, and Array.isArray(entities)."
+        },
+        {
+          "id": "boot-pinned-assets",
+          "description": "All external scripts/modules use pinned versions and return HTTP 200 (no @latest URLs).",
+          "verification": "Inspect network responses and run scripts/audit_game.py --strict."
+        }
+      ]
+    },
+    {
+      "id": "title_to_play",
+      "name": "Title-to-Play Transition",
+      "checks": [
+        {
+          "id": "transition-gesture-start",
+          "description": "Clicking Start button or pressing Enter/Space transitions cleanly from 'title' to 'playing'.",
+          "verification": "Assert render_game_to_text().mode changes from 'title' to 'playing' and title overlay hides."
+        },
+        {
+          "id": "transition-hud-clarity",
+          "description": "HUD telemetry occupies perimeter safe-area corners without obstructing central playfield.",
+          "verification": "Visual screenshot inspection confirming clear center arena and tabular-nums alignment."
+        }
+      ]
+    },
+    {
+      "id": "input_responsiveness",
+      "name": "Input Responsiveness & Safety",
+      "checks": [
+        {
+          "id": "input-keyboard-scroll-safe",
+          "description": "WASD/Arrow/Space inputs drive player movement/actions and call preventDefault() so page never scrolls.",
+          "verification": "Dispatch ArrowDown/Space keydown and confirm window.scrollY === 0."
+        },
+        {
+          "id": "input-diagonal-normalized",
+          "description": "Diagonal movement speed matches cardinal movement speed (unit-normalized directional vector).",
+          "verification": "Step simulation with simultaneous horizontal+vertical input and check speed magnitude."
+        },
+        {
+          "id": "input-blur-clears-keys",
+          "description": "Window blur releases held directional keys so player does not drift endlessly on tab switch.",
+          "verification": "Hold key, dispatch window blur event, advanceTime(200), confirm velocity decays to zero."
+        },
+        {
+          "id": "input-touch-bound",
+          "description": "On-screen virtual joystick/D-pad and action buttons dispatch real pointer intents via pointerId.",
+          "verification": "Simulate pointerdown/pointermove/pointerup on touch controls and confirm player position changes."
+        }
+      ]
+    },
+    {
+      "id": "collision_and_scoring",
+      "name": "Collision, Scoring & Game Feel",
+      "checks": [
+        {
+          "id": "sim-fixed-timestep",
+          "description": "Simulation steps in exact FIXED_DT ticks via Mulberry32 seeded PRNG (?seed= override) and window.advanceTime(ms) returns the updated render_game_to_text() JSON snapshot.",
+          "verification": "Load ?seed=42, confirm advancing 1000ms in ten 100ms calls produces identical tick, simTime, player, and entities to a single 1000ms advanceTime call."
+        },
+        {
+          "id": "sim-collectible-scoring",
+          "description": "Collecting targets increments score/combo in both simulation state and DOM HUD.",
+          "verification": "Move player onto orb coordinates, advanceTime(50), verify score > 0 and HUD matches."
+        },
+        {
+          "id": "sim-hazard-damage",
+          "description": "Hazard collisions reduce HP/shields, trigger invulnerability frames or hitstop, and clamp bounds.",
+          "verification": "Collide with hazard, verify hp decrements and player remains inside arena limits."
+        }
+      ]
+    },
+    {
+      "id": "win_loss_restart",
+      "name": "Win / Loss & Clean Restart",
+      "checks": [
+        {
+          "id": "state-gameover-reachable",
+          "description": "Losing all HP transitions mode to 'gameover', displays final score + bestScore + Restart action, and debounces Space/Enter restart for 0.25 s.",
+          "verification": "Deplete HP to 0, verify mode === 'gameover' and Space before 0.25 s does not skip the overlay."
+        },
+        {
+          "id": "state-restart-full-reset",
+          "description": "Restart resets score, combo, tick, simTime, player position, entities, and disposes 3D resources if applicable.",
+          "verification": "Trigger Restart, verify score === 0, tick === 0, simTime === 0, hp === maxHp, player.alive === true, and WebGL draw calls do not grow."
+        },
+        {
+          "id": "state-safe-storage",
+          "description": "High score persistence uses try/catch around localStorage and survives sandboxed storage denial.",
+          "verification": "Stub localStorage.setItem to throw SecurityError and verify game still boots and restarts cleanly."
+        }
+      ]
+    },
+    {
+      "id": "hidpi_and_mobile_viewport",
+      "name": "HiDPI & Mobile Viewport",
+      "checks": [
+        {
+          "id": "viewport-dpr-scaling",
+          "description": "Canvas backing buffer or WebGLRenderer scales by devicePixelRatio (clamped up to 2) on resize.",
+          "verification": "At 390x844 DPR 2, verify canvas.width === 780 (or 2x CSS width) without aspect distortion."
+        },
+        {
+          "id": "viewport-mobile-ergonomics",
+          "description": "Mobile layout (390x844) keeps HUD readable and touch controls comfortably reachable in lower corners.",
+          "verification": "Inspect mobile screenshot for zero text truncation and zero overlapping interactive elements."
+        }
+      ]
+    },
+    {
+      "id": "audio_unlock_and_mute",
+      "name": "Audio Unlock & Mute Control",
+      "checks": [
+        {
+          "id": "audio-gesture-resume",
+          "description": "AudioContext is created lazily or resumed inside a user gesture handler via .resume().",
+          "verification": "Click Start and confirm audio context state becomes 'running' without autoplay warnings."
+        },
+        {
+          "id": "audio-mute-toggle",
+          "description": "Mute toggle (HUD button and 'M' shortcut) silences SFX output immediately and updates UI state.",
+          "verification": "Toggle mute, verify button aria-pressed/label updates and gain drops to 0."
+        }
+      ]
+    },
+    {
+      "id": "zero_console_errors",
+      "name": "Runtime Stability & Zero Console Errors",
+      "checks": [
+        {
+          "id": "runtime-no-console-errors",
+          "description": "Zero console.error messages across boot, active play, pause, game over, and restart.",
+          "verification": "Attach Playwright console listener and assert error count === 0."
+        },
+        {
+          "id": "runtime-no-pageerrors",
+          "description": "Zero uncaught exceptions or unhandled promise rejections during entire session.",
+          "verification": "Attach Playwright pageerror listener and assert exception count === 0."
+        }
+      ]
+    }
+  ]
+}

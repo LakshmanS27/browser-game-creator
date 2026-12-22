@@ -104,6 +104,10 @@ export function createLoop(simState, readInput, stepSim, render, onEvents) {
 
   return {
     stepFixedMs,
+    /** Hand the clock back to requestAnimationFrame after manual stepping. */
+    resume() {
+      manualMode = false;
+    },
     destroy() {
       cancelAnimationFrame(rafId);
       document.removeEventListener("visibilitychange", onVisibilityChange);
@@ -244,5 +248,9 @@ window.advanceTime = (ms) => {
 
 Requirements for `window.advanceTime(ms)`:
 - Must execute the **exact same** `stepSim(state, input, FIXED_DT)` path as `requestAnimationFrame`.
+- The first call (including `advanceTime(0)`) takes the clock away from `requestAnimationFrame`, which keeps rendering but stops stepping. Without this, real frames add ticks between test calls and no two runs match. `window.resumeRealtime()` hands the clock back.
+- Window `blur` and `visibilitychange` move `playing` to `paused`.
+- Ignore `KeyboardEvent.repeat` for pause, restart, mute, and dash actions.
+- Particles and other cosmetics draw from a second PRNG (or `Math.random()` in `render/`), so adding an effect never changes gameplay.
 - Calling `advanceTime(1000)` advances `60` ticks (`simTime += 1.0`) regardless of host CPU speed or tab throttling.
 - Returns the updated `render_game_to_text()` snapshot (or resolves cleanly if async rendering is used) so playtest harnesses can assert state changes immediately after each step.

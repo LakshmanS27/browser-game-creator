@@ -108,6 +108,8 @@ export class GameEngine {
   events: SimEvent[] = [];
 
   private rng: () => number;
+  /** Cosmetic randomness, kept apart so effects never change gameplay. */
+  private fxRng: () => number;
 
   player = {
     x: WORLD_WIDTH * 0.5,
@@ -133,6 +135,7 @@ export class GameEngine {
     this.bestScore = initialBestScore;
     this.seed = seed >>> 0;
     this.rng = createRng(this.seed);
+    this.fxRng = createRng(this.seed ^ 0x9e3779b9);
     this.reset("title");
   }
 
@@ -151,6 +154,7 @@ export class GameEngine {
     this.spawnTimer = 1.6;
     this.events = [];
     this.rng = createRng(this.seed);
+    this.fxRng = createRng(this.seed ^ 0x9e3779b9);
 
     this.player = {
       x: WORLD_WIDTH * 0.5,
@@ -317,7 +321,10 @@ export class GameEngine {
       pt.vx *= 0.94;
       pt.vy *= 0.94;
       pt.life -= dt;
-      if (pt.life <= 0) this.particles.splice(i, 1);
+      if (pt.life <= 0) {
+        this.particles[i] = this.particles[this.particles.length - 1];
+        this.particles.pop();
+      }
     }
   }
 
@@ -419,8 +426,8 @@ export class GameEngine {
 
   private emitParticles(x: number, y: number, color: string, count: number): void {
     for (let i = 0; i < count; i++) {
-      const a = this.rng() * Math.PI * 2;
-      const spd = 65 + this.rng() * 180;
+      const a = this.fxRng() * Math.PI * 2;
+      const spd = 65 + this.fxRng() * 180;
       this.particles.push({
         x,
         y,

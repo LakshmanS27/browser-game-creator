@@ -166,7 +166,7 @@ export function InteractiveSkillLab() {
       <TabsList className="grid w-full grid-cols-3">
         <TabsTrigger value="math">Physics Math Lab</TabsTrigger>
         <TabsTrigger value="scaffold">Scaffolder CLI</TabsTrigger>
-        <TabsTrigger value="audit">9-Rule Static Auditor</TabsTrigger>
+        <TabsTrigger value="audit">13-Rule Static Auditor</TabsTrigger>
       </TabsList>
 
       <TabsContent value="math">

@@ -14,7 +14,8 @@ browser-game-creator/               # Repository root
     ├── scripts/
     │   ├── calc_game_math.py       # Jump, fixed timestep, spring, and 3D FOV calculator
     │   ├── scaffold_game.py        # Project scaffolder for 2D/3D zero-build & Vite+TS
-    │   └── audit_game.py           # Static preflight linter (9 runtime/QA checks)
+    │   └── audit_game.py           # Static preflight linter (13 runtime/QA checks)
+    │   └── playtest_game.mjs       # Headless browser playtest gate (Node + Playwright)
     ├── references/
     │   ├── 2d-systems.md
     │   ├── 3d-systems.md
@@ -28,7 +29,8 @@ browser-game-creator/               # Repository root
         └── templates/
             ├── 2d-canvas-zero-build/
             ├── 3d-threejs-zero-build/
-            └── vite-ts-modular/
+            ├── vite-ts-modular/
+            └── vite-ts-3d-overlay/   # Three.js view + package.json for 3D vite-ts
 ```
 
 ## Installation
@@ -51,7 +53,7 @@ From inside the cloned repository root, copy (or symlink) the inner `./browser-g
   cp -r ./browser-game-creator ~/.claude/skills/browser-game-creator
   ```
 
-## Bundled Scripts (Python 3.10+ stdlib only)
+## Bundled Scripts (Python 3.10+ stdlib; playtest needs Node)
 
 ### 1. Game Math Calculator (`calc_game_math.py`)
 
@@ -83,8 +85,24 @@ python3 browser-game-creator/scripts/scaffold_game.py \
 
 ### 3. Static Preflight Auditor (`audit_game.py`)
 
-Checks `.html`, `.js`, `.ts`, and `.tsx` files for unclamped `dt`, `setInterval` loops, missing `devicePixelRatio` scaling, unlocked `AudioContext`, missing `preventDefault` on Arrow/Space keys, unguarded `localStorage`, missing Three.js `.dispose()`, missing `render_game_to_text`/`advanceTime` hooks, and unpinned `@latest` CDN URLs:
+Checks `.html`, `.js`, `.ts`, and `.tsx` files for unclamped `dt`, `setInterval` loops, missing `devicePixelRatio` scaling, unlocked `AudioContext`, missing `preventDefault` on Arrow/Space keys, unguarded `localStorage`, missing Three.js `.dispose()`, missing `render_game_to_text`/`advanceTime` hooks, unpinned `@latest` CDN URLs, exponential audio ramps to `0`, unsubstituted template placeholders, and `Math.random()` or DOM/clock access inside `sim/`. It is a regex preflight, so it can miss problems; the playtest below is the real gate:
 
 ```bash
 python3 browser-game-creator/scripts/audit_game.py ./neon-drift --strict
+```
+
+### 4. Browser Playtest (`playtest_game.mjs`, needs Node 18+ and Playwright)
+
+Loads the game headlessly and checks the QA hooks, seeded determinism, movement, pause, blur, game over, restart, HiDPI, mobile start, and console/network errors, saving screenshots:
+
+```bash
+cd ./neon-drift
+npm i -D playwright && npx playwright install chromium
+node /path/to/browser-game-creator/scripts/playtest_game.mjs . --out ./playtest-shots
+```
+
+Repository tests for the Python scripts:
+
+```bash
+python3 -m unittest discover -s tests
 ```

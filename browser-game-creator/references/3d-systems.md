@@ -38,7 +38,7 @@ export function createThreeRenderer(canvas) {
   renderer.toneMappingExposure = 1.0;
 
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoftShadowMap is deprecated in current releases
 
   // Handle GPU context loss gracefully
   canvas.addEventListener('webglcontextlost', (e) => {
@@ -95,6 +95,9 @@ export function createBabylonSetup(canvas) {
 - **Double tone mapping / double sRGB with `EffectComposer`:** When using Three.js `EffectComposer`, renderers skip automatic tone mapping unless `OutputPass` is the final pass. Conversely, setting `OutputPass` *plus* custom gamma shader washes out highlights.
 - **Data textures marked sRGB:** Normal maps, roughness maps, metalness maps, and AO maps MUST stay `THREE.NoColorSpace` (default). Only albedo (`map`) and `emissiveMap` use `THREE.SRGBColorSpace`.
 - **Forgetting `camera.updateProjectionMatrix()` on resize:** Stretches geometry without updating frustum culling bounds.
+
+### Fit the Arena to Any Aspect Ratio
+A camera placed for 16:9 crops the sides of the playfield on a portrait phone. For fixed-view games, move back along the view direction until the floor corners project inside the frustum, on load and on every resize (the 3D starters do this in `fitCamera()`). Apply camera shake as a render-only offset from that base position; adding it into the camera position each tick accumulates drift.
 
 ---
 
@@ -324,6 +327,9 @@ export class FixedPhysicsLoop {
 Instant pull-in on wall obstruction + smooth exponential recovery prevents wall clipping without jarring snap-outs:
 
 ```js
+const _v1 = new THREE.Vector3();
+const _v2 = new THREE.Vector3();
+
 export class SpringArmCamera {
   constructor(camera, colliders, layersMask = 1) {
     this.camera = camera;

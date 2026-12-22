@@ -235,11 +235,20 @@ export const safeStorage = {
 Every generated game must expose two lightweight globals on `window`:
 
 1. **`window.render_game_to_text()`**: Returns a compact JSON string with `title`, `mode` (`"title" | "playing" | "paused" | "gameover"`), `seed` (overridable via `?seed=`), `tick`, `simTime`, `score`, `bestScore`, `coords`, `bounds`, `player`, and `entities` (each tagged with `kind`). This lets headless QA scripts assert state transitions without brittle pixel scraping.
-2. **`window.advanceTime(ms)`**: Advances the fixed-timestep simulation deterministically in exact `FIXED_DT` ticks (`Math.floor((ms + 1e-6) / (FIXED_DT * 1000))`), calls `render()` once at the end, and returns `window.render_game_to_text()`.
+2. **`window.advanceTime(ms)`**: Takes the clock from `requestAnimationFrame`, then advances the fixed-timestep simulation deterministically in exact `FIXED_DT` ticks (`Math.floor((ms + 1e-6) / (FIXED_DT * 1000))`), calls `render()` once at the end, and returns `window.render_game_to_text()`.
 
 ### Step-by-Step Playtest Protocol
 
-Run this loop against a local HTTP server (`python3 -m http.server` or `npm run dev`) using Playwright or Chrome DevTools:
+`scripts/playtest_game.mjs` automates the generic part of this protocol (schema, seed, manual clock, determinism, movement, pause, blur, game over, restart, HiDPI, mobile start, console and network errors) and saves screenshots:
+
+```bash
+npm i -D playwright && npx playwright install chromium   # once, in the game folder
+node <skill-dir>/scripts/playtest_game.mjs ./my-game --out ./playtest-shots
+```
+
+It assumes `Enter` starts and restarts, `ArrowRight` moves toward `+x` (`player.x` increases), and `KeyP` pauses. If the game uses other controls (a platformer with auto-run, a pointer-only puzzle), treat the affected `FAIL`s as expected, say so in the report, and test those flows by hand. Collision, scoring, audio, and visual quality are never covered by the script.
+
+For the rest, run this loop against a local HTTP server (`python3 -m http.server` or `npm run dev`) using Playwright or Chrome DevTools:
 
 1. **Preflight Static Audit:** Run `python3 scripts/audit_game.py <project-dir> --strict` and resolve all errors/warnings before opening the browser.
 2. **Boot & Title Inspection:** Load the page (optionally with `?seed=42`) at desktop (`1280x720`) and mobile (`390x844`, DPR `2`). Assert zero `console.error`, zero `pageerror`, and zero failed network requests. Capture a title screenshot and verify `JSON.parse(window.render_game_to_text()).mode === "title"` alongside valid `seed`, `tick`, `simTime`, `coords`, and `entities`.

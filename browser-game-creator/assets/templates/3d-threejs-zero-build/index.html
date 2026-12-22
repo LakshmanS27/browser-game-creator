@@ -7,8 +7,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
       }
     }
   </script>
@@ -273,10 +273,21 @@
       color: var(--muted);
     }
 
-    @media (hover: none) and (pointer: coarse), (max-width: 768px) {
+    @media (hover: none) and (pointer: coarse) {
       .touch-deck {
         display: flex;
       }
+    }
+
+    .touch-deck.off { display: none; }
+    .hud-top { flex-wrap: wrap; }
+    .controls-cluster { margin-left: auto; }
+    .icon-btn { white-space: nowrap; }
+
+    @media (max-width: 560px) {
+      .stat-cluster, .controls-cluster { gap: 5px; }
+      .pill, .icon-btn { padding: 5px 7px; font-size: 12px; }
+      .key-hints { display: none; }
     }
   </style>
 </head>
@@ -475,14 +486,35 @@
       0.1,
       120
     );
-    camera.position.set(0, 17.5, 19.5);
-    camera.lookAt(0, 0, 1.5);
+    // Fit the whole arena into any aspect ratio: back away along a fixed view
+    // direction until the floor corners are inside the frustum.
+    const CAM_DIR = new THREE.Vector3(0, 0.74, 0.67).normalize();
+    const camBase = new THREE.Vector3();
+    const camFollow = new THREE.Vector2();
+    const corner = new THREE.Vector3();
+
+    function fitCamera() {
+      for (let dist = 20; dist <= 110; dist += 1) {
+        camera.position.copy(CAM_DIR).multiplyScalar(dist);
+        camera.lookAt(0, 0, 0);
+        camera.updateMatrixWorld();
+        let fits = true;
+        for (let i = 0; i < 4; i++) {
+          corner.set(i & 1 ? ARENA_HALF : -ARENA_HALF, 0, i & 2 ? ARENA_HALF : -ARENA_HALF).project(camera);
+          if (Math.abs(corner.x) > 0.96 || corner.y > 0.78 || corner.y < -0.96) fits = false;
+        }
+        if (fits) break;
+      }
+      camBase.copy(camera.position);
+      // Keep the fog start behind the arena when the camera has to sit far back.
+      scene.fog.density = 0.55 / camBase.length();
+    }
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.1;
     viewport.appendChild(renderer.domElement);
@@ -570,14 +602,22 @@
     const dynamicGroup = new THREE.Group();
     scene.add(dynamicGroup);
 
+    // Spawned meshes share these, so pickups and restarts allocate no GPU buffers.
+    const glow = (color, emissive, roughness, metalness) =>
+      new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: 0.9, roughness, metalness });
+    const shared = {
+      beaconGeo: new THREE.OctahedronGeometry(0.5, 0),
+      beaconMat: glow(0x38bdf8, 0x0284c7, 0.2, 0.4),
+      goldMat: glow(0xfbbf24, 0xd97706, 0.2, 0.4),
+      sentinelGeo: new THREE.BoxGeometry(1.15, 1.15, 1.15),
+      sentinelMat: glow(0xf43f5e, 0xbe123c, 0.3, 0.5)
+    };
+
     function disposeObject3D(root) {
       root.traverse((obj) => {
-        if (obj.geometry) {
-          obj.geometry.dispose();
-        }
+        if (obj.geometry) obj.geometry.dispose();
         if (obj.material) {
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-          for (const mat of mats) {
+          for (const mat of [].concat(obj.material)) {
             if (mat.map) mat.map.dispose();
             mat.dispose();
           }
@@ -586,11 +626,7 @@
     }
 
     function clearDynamicEntities() {
-      while (dynamicGroup.children.length > 0) {
-        const child = dynamicGroup.children[dynamicGroup.children.length - 1];
-        dynamicGroup.remove(child);
-        disposeObject3D(child);
-      }
+      dynamicGroup.clear();
     }
 
     function parseSeedParam(fallback = 8081) {
@@ -669,15 +705,8 @@
         if (Math.hypot(bx - state.player.x, bz - state.player.z) > 3.8 || i === 7) break;
       }
       const isGold = state.rng() < 0.25;
-      const geo = new THREE.OctahedronGeometry(isGold ? 0.62 : 0.5, 0);
-      const mat = new THREE.MeshStandardMaterial({
-        color: isGold ? 0xfbbf24 : 0x38bdf8,
-        emissive: isGold ? 0xd97706 : 0x0284c7,
-        emissiveIntensity: 0.9,
-        roughness: 0.2,
-        metalness: 0.4
-      });
-      const mesh = new THREE.Mesh(geo, mat);
+      const mesh = new THREE.Mesh(shared.beaconGeo, isGold ? shared.goldMat : shared.beaconMat);
+      mesh.scale.setScalar(isGold ? 1.24 : 1);
       mesh.castShadow = true;
       mesh.position.set(bx, 0.9, bz);
       dynamicGroup.add(mesh);
@@ -715,15 +744,7 @@
       const angle = Math.atan2(state.player.z - sz, state.player.x - sx) + (state.rng() - 0.5) * 0.6;
       const speed = 4.4 + Math.min(5.0, state.wave * 0.55) + state.rng() * 1.2;
 
-      const geo = new THREE.BoxGeometry(1.15, 1.15, 1.15);
-      const mat = new THREE.MeshStandardMaterial({
-        color: 0xf43f5e,
-        emissive: 0xbe123c,
-        emissiveIntensity: 0.85,
-        roughness: 0.3,
-        metalness: 0.5
-      });
-      const mesh = new THREE.Mesh(geo, mat);
+      const mesh = new THREE.Mesh(shared.sentinelGeo, shared.sentinelMat);
       mesh.castShadow = true;
       mesh.position.set(sx, 0.72, sz);
       dynamicGroup.add(mesh);
@@ -742,6 +763,8 @@
     function resetRun(nextMode = "playing") {
       clearDynamicEntities();
       state.mode = nextMode;
+      keyboardBoostQueued = false;
+      touchInput.boostQueued = false;
       state.tick = 0;
       state.simTime = 0;
       state.gameoverTimer = 0;
@@ -764,6 +787,7 @@
       state.player.boostTimer = 0;
       state.player.boostCooldown = 0;
       state.player.heading = 0;
+      camFollow.set(0, 0);
 
       state.beacons = [];
       state.sentinels = [];
@@ -861,6 +885,8 @@
       stickKnob.style.transform = "translate3d(0px, 0px, 0px)";
     }
 
+    const moveScratch = { mx: 0, mz: 0 };
+
     function readMoveInput() {
       let kx = 0;
       let kz = 0;
@@ -876,7 +902,9 @@
         mx /= mag;
         mz /= mag;
       }
-      return { mx, mz };
+      moveScratch.mx = mx;
+      moveScratch.mz = mz;
+      return moveScratch;
     }
 
     function stepSimulation(dt) {
@@ -972,7 +1000,6 @@
 
         if (Math.hypot(p.x - b.x, p.z - b.z) < b.radius + 0.68) {
           dynamicGroup.remove(b.mesh);
-          disposeObject3D(b.mesh);
           state.beacons.splice(i, 1);
 
           const pts = b.value * state.combo;
@@ -1047,17 +1074,18 @@
         }
       }
 
-      // Deterministic smooth follow camera
-      const shakeX = state.shake > 0 ? Math.sin(state.simTime * 57) * state.shake * 0.5 : 0;
-      const shakeZ = state.shake > 0 ? Math.cos(state.simTime * 71) * state.shake * 0.5 : 0;
-      camera.position.x += (p.x * 0.42 - camera.position.x) * Math.min(1, dt * 6) + shakeX;
-      camera.position.z += (p.z * 0.35 + 19.5 - camera.position.z) * Math.min(1, dt * 6) + shakeZ;
-      camera.lookAt(p.x * 0.3, 0, p.z * 0.3 + 1.0);
+      // Gentle deterministic follow; shake is applied at render time only
+      const follow = Math.min(1, dt * 6);
+      camFollow.x += (p.x * 0.08 - camFollow.x) * follow;
+      camFollow.y += (p.z * 0.08 - camFollow.y) * follow;
 
       syncUI();
     }
 
     function renderScene() {
+      const shakeX = Math.sin(state.simTime * 57) * state.shake * 0.5;
+      const shakeZ = Math.cos(state.simTime * 71) * state.shake * 0.5;
+      camera.position.set(camBase.x + camFollow.x + shakeX, camBase.y, camBase.z + camFollow.y + shakeZ);
       renderer.render(scene, camera);
     }
 
@@ -1068,6 +1096,7 @@
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h);
+      fitCamera();
     }
 
     const BLOCKED_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", " "]);
@@ -1076,8 +1105,11 @@
       if (BLOCKED_KEYS.has(e.code) || BLOCKED_KEYS.has(e.key)) {
         e.preventDefault();
       }
+      // Let a keyboard-focused button handle its own activation.
+      if ((e.code === "Enter" || e.code === "Space") && e.target instanceof HTMLButtonElement) return;
       synth.unlock();
       heldKeys.add(e.code);
+      if (e.repeat) return; // held keys must not re-toggle pause, mute, or restart
 
       if (e.code === "Space" && state.mode === "playing") {
         keyboardBoostQueued = true;
@@ -1100,10 +1132,19 @@
     window.addEventListener("keyup", (e) => {
       heldKeys.delete(e.code);
     });
-    window.addEventListener("blur", clearInputs);
+    function suspend() {
+      clearInputs();
+      if (state.mode === "playing") {
+        state.mode = "paused";
+        syncUI();
+      }
+    }
+    window.addEventListener("blur", suspend);
+    document.addEventListener("visibilitychange", () => document.hidden && suspend());
     window.addEventListener("resize", handleResize);
     window.addEventListener("beforeunload", () => {
       clearDynamicEntities();
+      for (const resource of Object.values(shared)) resource.dispose();
       disposeObject3D(staticGroup);
       disposeObject3D(playerGroup);
       renderer.dispose();
@@ -1138,7 +1179,9 @@
 
     btnTouchToggle.addEventListener("click", () => {
       btnTouchToggle.blur();
-      touchDeck.classList.toggle("visible");
+      const shown = getComputedStyle(touchDeck).display !== "none";
+      touchDeck.classList.toggle("off", shown);
+      touchDeck.classList.toggle("visible", !shown);
     });
 
     function updateStick(clientX, clientY) {
@@ -1245,7 +1288,16 @@
       });
     };
 
+    // The first advanceTime() call takes the clock from requestAnimationFrame, so
+    // test runs are exact. resumeRealtime() hands it back.
+    let manualClock = false;
+    window.resumeRealtime = () => {
+      manualClock = false;
+    };
+
     window.advanceTime = (ms) => {
+      manualClock = true;
+      accumulator = 0;
       const safeMs = Math.max(0, Number(ms) || 0);
       const steps = safeMs > 0 ? Math.floor((safeMs + 1e-6) / (FIXED_DT * 1000)) : 0;
       for (let i = 0; i < steps; i++) {
@@ -1262,7 +1314,7 @@
       const rawDt = Math.max(0, (now - lastTime) / 1000);
       lastTime = now;
       const clampedDt = Math.min(rawDt, MAX_FRAME_DT);
-      accumulator += clampedDt;
+      if (!manualClock) accumulator += clampedDt;
 
       let substeps = 0;
       while (accumulator >= FIXED_DT && substeps < MAX_SUBSTEPS) {

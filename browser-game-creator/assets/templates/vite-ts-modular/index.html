@@ -193,8 +193,19 @@
 
     .key-hints { margin-top: 12px; font-size: 12px; color: var(--muted); }
 
-    @media (hover: none) and (pointer: coarse), (max-width: 768px) {
+    @media (hover: none) and (pointer: coarse) {
       .touch-deck { display: flex; }
+    }
+
+    .touch-deck.off { display: none; }
+    .hud-top { flex-wrap: wrap; }
+    .controls-cluster { margin-left: auto; }
+    .icon-btn { white-space: nowrap; }
+
+    @media (max-width: 560px) {
+      .stat-cluster, .controls-cluster { gap: 5px; }
+      .pill, .icon-btn { padding: 5px 7px; font-size: 12px; }
+      .key-hints { display: none; }
     }
   </style>
 </head>

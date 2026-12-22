@@ -358,15 +358,15 @@ export function createLowPolyRockGeometry(radius = 1, detail = 1, seed = 7) {
     pos.setXYZ(i, vx * scale, vy * scale * 0.78, vz * scale);
   }
 
-  const nonIndexed = geo.toNonIndexed();
-  geo.dispose();
-  nonIndexed.computeVertexNormals();
-  return nonIndexed;
+  // PolyhedronGeometry (and so IcosahedronGeometry) is already non-indexed:
+  // recomputing normals is all that faceting needs.
+  geo.computeVertexNormals();
+  return geo;
 }
 ```
 
 **Failure modes:**
-- **Jittering indexed sphere vertices independently:** Leaves gaping holes along UV/triangle seams. Always key displacement by quantized `(x, y, z)` position before calling `toNonIndexed()`.
+- **Jittering indexed sphere vertices independently:** Leaves gaping holes along UV/triangle seams. Always key displacement by quantized `(x, y, z)` position so duplicated vertices move together.
 - **Marking normal/roughness maps `SRGBColorSpace`:** Skews flat normals off `(0.5, 0.5, 1.0)`, tilting lighting across the entire ground plane. Keep `THREE.NoColorSpace`.
 
 ---

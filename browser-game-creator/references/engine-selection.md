@@ -29,7 +29,7 @@ Pick the lightest renderer that covers the game's sprite count, physics, and sha
 
 | Criterion | Three.js (`threejs`) | React Three Fiber (R3F) | Babylon.js (`babylonjs`) | WebGPU (Three.js / Babylon WebGPU) |
 | --- | --- | --- | --- | --- |
-| **Best Fit** | Custom 3D arcade, flight, runner, FPS/TPS, procedural meshes, full loop control | React-heavy UI/configurator apps that already embed a React tree | Full 3D engine with built-in PBR, GUI, Havok physics plugin, inspector, WebGPU backend | Compute-heavy particles/instancing when targeting modern Chrome/Edge/Firefox Nightly |
+| **Best Fit** | Custom 3D arcade, flight, runner, FPS/TPS, procedural meshes, full loop control | React-heavy UI/configurator apps that already embed a React tree | Full 3D engine with built-in PBR, GUI, Havok physics plugin, inspector, WebGPU backend | Compute-heavy particles/instancing, where WebGPU support in the target browsers is confirmed |
 | **Loop Control** | Direct `requestAnimationFrame` + `sim/` decoupling | `useFrame` tied to React tree lifecycle; requires care to avoid re-renders | `engine.runRenderLoop()` or manual fixed-step wrapper | Async adapter/device init + fallback to WebGL2 mandatory |
 | **Physics Integration** | Custom raycast/AABB or `@dimforge/rapier3d-compat` | `@react-three/rapier` | Built-in physics plugin (`@babylonjs/havok`) or custom `sim/` | Same as Three.js / Babylon.js |
 | **Default Recommendation** | **Default for 3D** — smallest mental overhead, zero framework lock-in, clean `zero-build` ESM | Avoid for twitch/action games unless React UI state dominates | Use when built-in shadows/PBR/inspector/Havok or native WebGPU fallback is wanted | Only use when compute shaders or >50k GPU instances are required, with WebGL2 fallback |
@@ -50,22 +50,24 @@ Pick the lightest renderer that covers the game's sprite count, physics, and sha
 
 ## Verified Pinned CDN Examples
 
+Versions below were current or line-latest and resolving on jsDelivr as of December 2026; check `npm view <pkg> version` before pinning newer ones, and re-run the playtest after any bump.
+
 Always pin exact `major.minor.patch` semver versions in `zero-build` import maps. Never use `@latest` or bare unversioned URLs because upstream major releases break live demos silently.
 
-### Three.js (`0.170.0`) with Addons
+### Three.js (`0.188.0`) with Addons
 
 ```html
 <script type="importmap">
   {
     "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
     }
   }
 </script>
 ```
 
-### PixiJS v8 (`8.6.6`)
+### PixiJS v8 (`8.24.0`)
 
 Note: PixiJS v8 initialization is asynchronous (`const app = new Application(); await app.init({ ... })`).
 
@@ -73,20 +75,22 @@ Note: PixiJS v8 initialization is asynchronous (`const app = new Application(); 
 <script type="importmap">
   {
     "imports": {
-      "pixi.js": "https://cdn.jsdelivr.net/npm/pixi.js@8.6.6/dist/pixi.min.mjs"
+      "pixi.js": "https://cdn.jsdelivr.net/npm/pixi.js@8.24.0/dist/pixi.min.mjs"
     }
   }
 </script>
 ```
 
-If an environment needs dependencies pre-bundled into a single ESM endpoint, `https://cdn.jsdelivr.net/npm/pixi.js@8.6.6/+esm` is an explicit alternative.
+If an environment needs dependencies pre-bundled into a single ESM endpoint, `https://cdn.jsdelivr.net/npm/pixi.js@8.24.0/+esm` is an explicit alternative.
 
-### Phaser 3 (`3.87.0`)
+### Phaser 3 (`3.90.0`)
+
+Phaser 4 is released with a new renderer and API changes. The notes in this skill target Phaser 3; if you choose 4, read its migration guide first.
 
 Include the pinned UMD script directly (exposes global `Phaser`):
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/phaser@3.87.0/dist/phaser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
 ```
 
 Or use the pinned ESM build via an import map:
@@ -95,26 +99,15 @@ Or use the pinned ESM build via an import map:
 <script type="importmap">
   {
     "imports": {
-      "phaser": "https://cdn.jsdelivr.net/npm/phaser@3.87.0/dist/phaser.esm.js"
+      "phaser": "https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.esm.js"
     }
   }
 </script>
 ```
 
-### Babylon.js (`7.42.0`)
+### Babylon.js (`9.40.0`)
 
-Import granular sub-paths (`@babylonjs/core/Engines/engine.js`, `@babylonjs/core/scene.js`) in production to avoid pulling unused modules, or map the package root for prototypes:
-
-```html
-<script type="importmap">
-  {
-    "imports": {
-      "@babylonjs/core": "https://cdn.jsdelivr.net/npm/@babylonjs/core@7.42.0/+esm",
-      "@babylonjs/core/": "https://cdn.jsdelivr.net/npm/@babylonjs/core@7.42.0/"
-    }
-  }
-</script>
-```
+Use `--mode vite-ts` and install `@babylonjs/core@9.40.0`, importing granular sub-paths (`@babylonjs/core/Engines/engine.js`, `@babylonjs/core/scene.js`) to keep the bundle small. Do not map it through jsDelivr's `+esm` endpoint: that build fails for this package (HTTP 500).
 
 ---
 

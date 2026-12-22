@@ -26,7 +26,9 @@ export class CanvasView {
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.canvas.width = Math.floor(this.cssW * this.dpr);
     this.canvas.height = Math.floor(this.cssH * this.dpr);
-    this.scale = Math.min(this.cssW / WORLD_WIDTH, this.cssH / WORLD_HEIGHT);
+    // Portrait screens would shrink the whole arena to a thin strip, so zoom and pan.
+    const contain = Math.min(this.cssW / WORLD_WIDTH, this.cssH / WORLD_HEIGHT);
+    this.scale = this.cssH > this.cssW ? Math.min(contain * 1.5, this.cssH / WORLD_HEIGHT) : contain;
     this.offsetX = (this.cssW - WORLD_WIDTH * this.scale) * 0.5;
     this.offsetY = (this.cssH - WORLD_HEIGHT * this.scale) * 0.5;
   }
@@ -42,7 +44,12 @@ export class CanvasView {
     const shakeX = snap.shake > 0 ? Math.sin(snap.simTime * 57) * snap.shake : 0;
     const shakeY = snap.shake > 0 ? Math.cos(snap.simTime * 71) * snap.shake : 0;
 
-    ctx.translate(this.offsetX + shakeX, this.offsetY + shakeY);
+    const overflow = WORLD_WIDTH * this.scale - this.cssW;
+    const panX = overflow > 0
+      ? -Math.max(0, Math.min(overflow, snap.player.x * this.scale - this.cssW * 0.5))
+      : this.offsetX;
+
+    ctx.translate(panX + shakeX, this.offsetY + shakeY);
     ctx.scale(this.scale, this.scale);
 
     ctx.fillStyle = "#0b1222";

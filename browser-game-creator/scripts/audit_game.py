@@ -15,15 +15,22 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Iterable
 
-SCAN_EXTENSIONS = {".html", ".js", ".ts", ".tsx"}
+SCAN_EXTENSIONS = {".html", ".js", ".mjs", ".jsx", ".ts", ".tsx"}
 SKIP_DIRS = {"node_modules", "dist", ".git", "__pycache__", ".vite"}
 
 RE_SETINTERVAL = re.compile(r"\bsetInterval\s*\(")
 RE_RAF = re.compile(r"\brequestAnimationFrame\s*\(")
 RE_DT_CALC = re.compile(r"\b(?:dt|delta|deltaTime)\s*=\s*\([^;\n]*-[^;\n]*\)\s*/\s*1000")
+# A clamp counts only when it is applied to a frame delta, not any Math.min().
+_DELTA = r"(?:\w*[dD]t|\w*[dD]elta\w*|elapsed\w*|MAX_FRAME\w*|MAX_DT|maxFrame\w*)"
 RE_DT_CLAMP = re.compile(
-    r"(?:Math\.min\s*\(|clamp\s*\(|MAX_FRAME_DT|MAX_DT|maxFrame|maxDelta)"
+    rf"(?:(?:Math\.min|\bclamp)\s*\((?:[^()\n]|\([^()\n]*\))*?\b{_DELTA}\b"
+    rf"|\bif\s*\(\s*{_DELTA}\s*>)"
 )
+RE_RAMP_TO_ZERO = re.compile(r"exponentialRampToValueAtTime\s*\(\s*0(?:\.0*)?\s*,")
+RE_MATH_RANDOM = re.compile(r"\bMath\.random\s*\(")
+RE_SIM_PLATFORM = re.compile(r"\b(?:window\.|document\.|AudioContext\b|Date\.now\s*\(|performance\.now\s*\()")
+RE_PLACEHOLDER = re.compile(r"\{\{GAME_(?:TITLE|SLUG)\}\}")
 RE_CANVAS_OR_WEBGL = re.compile(r"(?:<canvas\b|\.getContext\s*\(|new\s+(?:THREE\.)?WebGLRenderer\b)")
 RE_DPR = re.compile(r"(?:devicePixelRatio|setPixelRatio)")
 RE_AUDIO_CTX = re.compile(r"\b(?:webkit)?AudioContext\b")
@@ -63,7 +70,7 @@ def _collect_files(target: Path) -> list[Path]:
 
     files: list[Path] = []
     for path in sorted(target.rglob("*")):
-        if any(part in SKIP_DIRS for part in path.parts):
+        if any(part in SKIP_DIRS for part in path.relative_to(target).parts):
             continue
         if path.is_file() and path.suffix.lower() in SCAN_EXTENSIONS:
             files.append(path)
@@ -238,7 +245,7 @@ def _all_match_lines(code: str, pattern: re.Pattern[str]) -> Iterable[int]:
 def audit_path(target: Path) -> dict[str, object]:
     files = _collect_files(target)
     if not files:
-        raise FileNotFoundError(f"No .html, .js, .ts, or .tsx files found under: {target}")
+        raise FileNotFoundError(f"No {'/'.join(sorted(SCAN_EXTENSIONS))} files found under: {target}")
 
     base_dir = target if target.is_dir() else target.parent
     stripped_by_file: dict[str, str] = {}
@@ -423,6 +430,24 @@ def audit_path(target: Path) -> dict[str, object]:
                     hint="Pin an explicit major.minor.patch version (e.g. three@0.170.0) so builds never break unexpectedly.",
                 )
             )
+
+    # 10-13. Per-line rules. sim/ rules protect deterministic replays.
+    def flag(severity: str, rule: str, pattern: re.Pattern[str], sources: dict[str, str],
+             message: str, hint: str, only_sim: bool = False) -> None:
+        for rel, code in sources.items():
+            if only_sim and "sim" not in Path(rel).parts[:-1] and not (target.is_dir() and target.name == "sim"):
+                continue
+            for line_no in _all_match_lines(code, pattern):
+                findings.append(Finding(severity, rule, rel, line_no, message, hint))
+
+    flag("error", "audio-ramp-to-zero", RE_RAMP_TO_ZERO, stripped_by_file,
+         "exponentialRampToValueAtTime(0, ...) throws RangeError.", "Ramp to 0.001 instead of 0.")
+    flag("error", "unresolved-placeholder", RE_PLACEHOLDER, url_scan_by_file,
+         "Template placeholder was never substituted.", "Scaffold with scaffold_game.py or replace it by hand.")
+    flag("error", "sim-math-random", RE_MATH_RANDOM, stripped_by_file,
+         "Math.random() inside sim/ breaks seeded replays.", "Use the seeded PRNG held in sim state.", only_sim=True)
+    flag("warning", "sim-platform-access", RE_SIM_PLATFORM, stripped_by_file,
+         "sim/ reads the DOM, audio, or wall clock.", "Pass input and dt in; emit events out.", only_sim=True)
 
     errors = sum(1 for f in findings if f.severity == "error")
     warnings = sum(1 for f in findings if f.severity == "warning")

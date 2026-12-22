@@ -15,55 +15,48 @@ import sys
 from pathlib import Path
 
 VALID_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+# Captures script bodies, so split() yields them at the odd indices.
+SCRIPT_BLOCK_RE = re.compile(r"(?:(?<=<script>)|(?<=<script type=\"module\">))([\s\S]*?)(?=</script>)")
 
 DIM_ENGINES: dict[str, tuple[str, ...]] = {
     "2d": ("canvas2d", "phaser", "pixijs"),
     "3d": ("threejs", "babylonjs"),
 }
 
+def _starter_note(engine: str, pkg: str, renderer: str, hint: str) -> str:
+    return (
+        f"NO {engine} CODE IS GENERATED. The starter renders with {renderer}; its fixed timestep, "
+        f"input, audio, and QA hooks carry over. Replace the view layer with {pkg}: {hint}"
+    )
+
+
 ENGINE_NOTES: dict[str, dict[str, str]] = {
     "phaser": {
-        "pkg": "phaser@3.87.0",
-        "cdn": "https://cdn.jsdelivr.net/npm/phaser@3.87.0/dist/phaser.esm.js",
-        "note": (
-            "Scaffolded for Phaser 3 (2D). The runnable Canvas2D loop, fixed timestep, "
-            "Web Audio unlock, input mapper, and render_game_to_text/advanceTime hooks are pre-wired. "
-            "To swap rendering to Phaser, import the pinned phaser@3.87.0 ESM module and drive Phaser.Game "
-            "from the same fixed-step state snapshot."
-        ),
+        "pkg": "phaser@3.90.0",
+        "cdn": "https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.esm.js",
+        "note": _starter_note("Phaser", "phaser@3.90.0", "Canvas 2D", "drive Phaser.Game from the fixed-step state."),
     },
     "pixijs": {
-        "pkg": "pixi.js@8.6.6",
-        "cdn": "https://cdn.jsdelivr.net/npm/pixi.js@8.6.6/+esm",
-        "note": (
-            "Scaffolded for PixiJS v8 (2D). The runnable Canvas2D loop, fixed timestep, "
-            "Web Audio unlock, input mapper, and render_game_to_text/advanceTime hooks are pre-wired. "
-            "To swap rendering to PixiJS, import the pinned pixi.js@8.6.6 ESM module and mirror entity "
-            "positions onto PIXI.Graphics / Sprite display objects."
-        ),
+        "pkg": "pixi.js@8.24.0",
+        "cdn": "https://cdn.jsdelivr.net/npm/pixi.js@8.24.0/dist/pixi.min.mjs",
+        "note": _starter_note("PixiJS", "pixi.js@8.24.0", "Canvas 2D", "mirror entities onto Sprite/Graphics objects."),
     },
     "babylonjs": {
-        "pkg": "@babylonjs/core@7.42.0",
-        "cdn": "https://cdn.jsdelivr.net/npm/@babylonjs/core@7.42.0/+esm",
-        "note": (
-            "Scaffolded for Babylon.js (3D). The runnable Three.js 3D arena, fixed timestep, "
-            ".dispose() cleanup, Web Audio unlock, and debug hooks are pre-wired. "
-            "To migrate the view layer to Babylon.js, import pinned @babylonjs/core@7.42.0 "
-            "and preserve mesh/material disposal on reset."
+        "pkg": "@babylonjs/core@9.40.0",
+        "cdn": "",
+        "note": _starter_note(
+            "Babylon.js", "@babylonjs/core@9.40.0", "Three.js", "use --mode vite-ts so npm can bundle it."
         ),
     },
     "threejs": {
-        "pkg": "three@0.170.0",
-        "cdn": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-        "note": (
-            "Scaffolded for Three.js r170 (3D). Keep pure simulation state decoupled from "
-            "THREE.Mesh instances and call .dispose() on geometries/materials/textures on reset."
-        ),
+        "pkg": "three@0.188.0",
+        "cdn": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+        "note": "Three.js r188. Keep simulation state apart from meshes; dispose GPU resources you create.",
     },
     "canvas2d": {
         "pkg": "native-canvas2d",
         "cdn": "",
-        "note": "Zero-dependency HTML5 Canvas 2D renderer with HiDPI DPR scaling.",
+        "note": "Zero-dependency HTML5 Canvas 2D renderer with HiDPI scaling.",
     },
 }
 
@@ -95,14 +88,23 @@ def _select_template(dim: str, mode: str) -> str:
     return "2d-canvas-zero-build" if dim == "2d" else "3d-threejs-zero-build"
 
 
+def _js_escape(text: str) -> str:
+    """Escape text for the inside of a double-quoted JS string literal."""
+    return json.dumps(text)[1:-1].replace("<", "\\u003c").replace(">", "\\u003e")
+
+
 def _substitute_placeholders(content: str, suffix: str, title: str, slug: str) -> str:
     if suffix == ".html":
-        safe_title = html.escape(title, quote=True)
-        return content.replace("{{GAME_TITLE}}", safe_title).replace("{{GAME_SLUG}}", slug)
+        # Markup and <script> bodies need different escaping: entities are not
+        # decoded inside scripts, and a raw "</script>" would end the block.
+        parts = SCRIPT_BLOCK_RE.split(content)
+        for i, part in enumerate(parts):
+            safe_title = _js_escape(title) if i % 2 else html.escape(title, quote=True)
+            parts[i] = part.replace("{{GAME_TITLE}}", safe_title).replace("{{GAME_SLUG}}", slug)
+        return "".join(parts)
     if suffix in (".json", ".ts", ".tsx", ".js", ".jsx"):
-        escaped_title = json.dumps(title)[1:-1]
-        escaped_slug = json.dumps(slug)[1:-1]
-        return content.replace("{{GAME_TITLE}}", escaped_title).replace("{{GAME_SLUG}}", escaped_slug)
+        safe_title = _js_escape(title) if suffix != ".json" else json.dumps(title)[1:-1]
+        return content.replace("{{GAME_TITLE}}", safe_title).replace("{{GAME_SLUG}}", slug)
     return content.replace("{{GAME_TITLE}}", title).replace("{{GAME_SLUG}}", slug)
 
 
@@ -115,7 +117,7 @@ def _inject_engine_note_html(content: str, engine: str, mode: str) -> str:
         f"  <!--\n"
         f"    SCAFFOLD NOTE ({info['pkg']}):\n"
         f"    {info['note']}\n"
-        f"    Pinned CDN: {info['cdn']}\n"
+        f"    Pinned CDN: {info['cdn'] or 'bundle from npm'}\n"
         f"  -->\n"
     )
     marker = '<meta name="viewport"'
@@ -165,11 +167,13 @@ def scaffold(
             )
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    sources = {f.relative_to(src_dir): f for f in src_dir.rglob("*") if f.is_file()}
+    if mode == "vite-ts" and dim == "3d":
+        overlay = _templates_root() / "vite-ts-3d-overlay"
+        sources.update({f.relative_to(overlay): f for f in overlay.rglob("*") if f.is_file()})
+
     copied_files: list[str] = []
-    for src_file in sorted(src_dir.rglob("*")):
-        if src_file.is_dir():
-            continue
-        rel = src_file.relative_to(src_dir)
+    for rel, src_file in sorted(sources.items()):
         dst_file = out_dir / rel
         dst_file.parent.mkdir(parents=True, exist_ok=True)
 

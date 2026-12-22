@@ -1,5 +1,6 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
+  "automated_by": "scripts/playtest_game.mjs covers boot, transitions, determinism, pause, blur, restart, HiDPI, mobile start and runtime errors. Scoring, damage, audio and visual checks stay manual.",
   "title": "Browser Game QA Playtest Rubric",
   "categories": [
     {
@@ -56,7 +57,7 @@
         {
           "id": "input-blur-clears-keys",
           "description": "Window blur releases held directional keys so player does not drift endlessly on tab switch.",
-          "verification": "Hold key, dispatch window blur event, advanceTime(200), confirm velocity decays to zero."
+          "verification": "Hold key, dispatch window blur event, advanceTime(200), confirm mode === 'paused' and no key remains held after resume."
         },
         {
           "id": "input-touch-bound",

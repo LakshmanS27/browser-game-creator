@@ -184,6 +184,13 @@ function syncUI(): void {
   }
 }
 
+function startRun(): void {
+  dashQueued = false;
+  touchState.dash = false;
+  engine.reset("playing");
+  syncUI();
+}
+
 function stepAndFlush(dt: number): void {
   const prevBest = engine.bestScore;
   engine.step(dt, readIntent());
@@ -202,22 +209,23 @@ const BLOCKED_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
 
 window.addEventListener("keydown", (e) => {
   if (BLOCKED_KEYS.has(e.code) || BLOCKED_KEYS.has(e.key)) e.preventDefault();
+  // Let a keyboard-focused button handle its own activation.
+  if ((e.code === "Enter" || e.code === "Space") && e.target instanceof HTMLButtonElement) return;
   synth.unlock();
   heldKeys.add(e.code);
+  if (e.repeat) return; // held keys must not re-toggle pause, mute, or restart
 
   if (e.code === "Space" && engine.mode === "playing") dashQueued = true;
   else if (
     (e.code === "Enter" || e.code === "Space") &&
     (engine.mode === "title" || (engine.mode === "gameover" && engine.gameoverTimer >= 0.25))
   ) {
-    engine.reset("playing");
-    syncUI();
+    startRun();
   } else if (e.code === "KeyP" || e.code === "Escape") {
     engine.togglePause();
     syncUI();
   } else if (e.code === "KeyR" && engine.mode !== "title") {
-    engine.reset("playing");
-    syncUI();
+    startRun();
   } else if (e.code === "KeyM") {
     synth.setMuted(!synth.muted);
     syncUI();
@@ -225,11 +233,20 @@ window.addEventListener("keydown", (e) => {
 }, { passive: false });
 
 window.addEventListener("keyup", (e) => heldKeys.delete(e.code));
-window.addEventListener("blur", () => {
+function suspend(): void {
   heldKeys.clear();
   touchState.pointerId = null;
   touchState.moveX = 0;
   touchState.moveY = 0;
+  stickKnob.style.transform = "translate3d(0px, 0px, 0px)";
+  if (engine.mode === "playing") {
+    engine.togglePause();
+    syncUI();
+  }
+}
+window.addEventListener("blur", suspend);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) suspend();
 });
 window.addEventListener("resize", () => view.resize());
 
@@ -237,7 +254,7 @@ btnPrimary.addEventListener("click", () => {
   btnPrimary.blur();
   synth.unlock();
   if (engine.mode === "paused") engine.togglePause();
-  else engine.reset("playing");
+  else startRun();
   syncUI();
 });
 btnPause.addEventListener("click", () => {
@@ -254,7 +271,9 @@ btnMute.addEventListener("click", () => {
 });
 btnTouchToggle.addEventListener("click", () => {
   btnTouchToggle.blur();
-  touchDeck.classList.toggle("visible");
+  const shown = getComputedStyle(touchDeck).display !== "none";
+  touchDeck.classList.toggle("off", shown);
+  touchDeck.classList.toggle("visible", !shown);
 });
 
 touchStick.addEventListener("pointerdown", (e) => {
@@ -297,11 +316,20 @@ declare global {
   interface Window {
     render_game_to_text: () => string;
     advanceTime: (ms: number) => string;
+    resumeRealtime: () => void;
   }
 }
 
 window.render_game_to_text = () => engine.renderToText();
+// The first advanceTime() call takes the clock from requestAnimationFrame, so
+// test runs are exact. resumeRealtime() hands it back.
+let manualClock = false;
+window.resumeRealtime = () => {
+  manualClock = false;
+};
 window.advanceTime = (ms: number) => {
+  manualClock = true;
+  accumulator = 0;
   const safeMs = Math.max(0, Number(ms) || 0);
   const steps = safeMs > 0 ? Math.floor((safeMs + 1e-6) / (FIXED_DT * 1000)) : 0;
   for (let i = 0; i < steps; i++) stepAndFlush(FIXED_DT);
@@ -315,7 +343,7 @@ let accumulator = 0;
 function frame(now: number): void {
   const rawDt = Math.max(0, (now - lastTime) / 1000);
   lastTime = now;
-  accumulator += Math.min(rawDt, MAX_FRAME_DT);
+  if (!manualClock) accumulator += Math.min(rawDt, MAX_FRAME_DT);
 
   let substeps = 0;
   while (accumulator >= FIXED_DT && substeps < MAX_SUBSTEPS) {

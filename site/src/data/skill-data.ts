@@ -93,7 +93,7 @@ export const WORKFLOW_PHASES: WorkflowPhase[] = [
     script: "scripts/scaffold_game.py",
     summary:
       "Instantiate a runnable starter pre-wired with fixed-timestep accumulator, HiDPI DPR scaling, audio gesture unlock, and observability hooks.",
-    outputs: ["2d-canvas-zero-build", "3d-threejs-zero-build (r170)", "vite-ts-modular (sim/ + render/)"],
+    outputs: ["2d-canvas-zero-build", "3d-threejs-zero-build (r188)", "vite-ts-modular (sim/ + render/)"],
     guardrail: "Refuse non-empty target overwrites unless --force is explicit; escape --title cleanly for HTML and TS.",
   },
   {
@@ -131,9 +131,9 @@ export const WORKFLOW_PHASES: WorkflowPhase[] = [
     id: "verify",
     title: "Strict Audit & Live Playtest",
     reference: "assets/checklists/playtest-rubric.json",
-    script: "scripts/audit_game.py",
+    script: "scripts/audit_game.py + playtest_game.mjs",
     summary:
-      "Run audit_game.py --strict, serve over HTTP (never file://), step deterministically via window.advanceTime(ms), inspect screenshots, and assert 0 console errors.",
+      "Run audit_game.py --strict, then playtest_game.mjs in a headless browser: deterministic stepping, pause, restart, mobile, zero console errors, and screenshots to inspect.",
     outputs: ["0 errors & 0 warnings (--strict)", "Verified title -> playing -> gameover -> restart", "Clean pool & GPU disposal on reset"],
     guardrail: "Static checks cannot catch WebGL shader errors or broken importmaps—live HTTP browser playtesting is mandatory.",
   },
@@ -142,7 +142,7 @@ export const WORKFLOW_PHASES: WorkflowPhase[] = [
 export const AUDIT_RULES: AuditRuleSpec[] = [
   {
     id: "unclamped-dt",
-    severity: "error",
+    severity: "warning",
     title: "Unclamped Frame Delta",
     summary: "Tab switches produce multi-second dt spikes that tunnel entities through floors and walls.",
     brokenSnippet: `function frame(now) {\n  const dt = (now - last) / 1000;\n  updatePlayer(dt); // 8.4s spike after tab switch!\n}`,
@@ -211,6 +211,38 @@ export const AUDIT_RULES: AuditRuleSpec[] = [
     summary: "Unpinned CDN imports break zero-build HTML games whenever upstream ships a breaking release.",
     brokenSnippet: `"three": "https://cdn.jsdelivr.net/npm/three@latest/build/three.module.js"`,
     fixedSnippet: `"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"`,
+  },
+  {
+    id: "audio-ramp-to-zero",
+    severity: "error",
+    title: "Audio Ramp to Zero",
+    summary: "Web Audio exponential ramps cannot reach 0 and throw a RangeError.",
+    brokenSnippet: `gain.gain.exponentialRampToValueAtTime(0, t + 0.1);`,
+    fixedSnippet: `gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);`,
+  },
+  {
+    id: "unresolved-placeholder",
+    severity: "error",
+    title: "Unresolved Template Placeholder",
+    summary: "A starter copied by hand can ship with its title and slug never filled in.",
+    brokenSnippet: `<title>{{GAME_TITLE}}</title>`,
+    fixedSnippet: `<title>Neon Drift</title>`,
+  },
+  {
+    id: "sim-math-random",
+    severity: "error",
+    title: "Unseeded Randomness in sim/",
+    summary: "Math.random() in simulation code makes seeded replays diverge.",
+    brokenSnippet: `const x = Math.random() * WORLD_W;`,
+    fixedSnippet: `const x = state.rng() * WORLD_W;`,
+  },
+  {
+    id: "sim-platform-access",
+    severity: "warning",
+    title: "DOM or Clock Access in sim/",
+    summary: "Simulation that reads the DOM or wall clock cannot be stepped deterministically.",
+    brokenSnippet: `const now = performance.now();`,
+    fixedSnippet: `state.simTime += dt;`,
   },
 ]
 

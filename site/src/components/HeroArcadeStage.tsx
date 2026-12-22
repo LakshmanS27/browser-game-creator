@@ -797,7 +797,7 @@ export function HeroArcadeStage() {
           <div
             data-game-viewport
             tabIndex={0}
-            className="relative flex min-h-[340px] w-full items-center justify-center overflow-hidden bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-[420px]"
+            className="relative min-h-[360px] w-full overflow-hidden bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-[430px]"
             onClick={(e) => {
               e.currentTarget.focus()
               synthRef.current.unlock()
@@ -805,8 +805,9 @@ export function HeroArcadeStage() {
           >
             {stageMode === "2d" ? (
               <canvas
+                key="canvas-2d"
                 ref={canvas2dRef}
-                className="size-full cursor-crosshair touch-none"
+                className="absolute inset-0 size-full cursor-crosshair touch-none"
                 onPointerDown={handlePointer}
                 onPointerMove={handlePointer}
                 onPointerUp={() => {
@@ -815,8 +816,9 @@ export function HeroArcadeStage() {
               />
             ) : (
               <canvas
+                key="canvas-3d"
                 ref={canvas3dRef}
-                className="size-full cursor-crosshair touch-none"
+                className="absolute inset-0 size-full cursor-crosshair touch-none"
                 onPointerDown={handlePointer}
                 onPointerMove={handlePointer}
                 onPointerUp={() => {
